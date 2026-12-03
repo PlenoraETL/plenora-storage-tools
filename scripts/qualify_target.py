@@ -93,9 +93,9 @@ def qualify(folder, host=None, ca=None, pin=None):
             raise ValueError('expected one manifested wheel for the target')
         with tempfile.TemporaryDirectory(prefix='storage-installed-sdk-') as temporary:
             environment = Path(temporary)
-            venv.EnvBuilder(with_pip=True).create(environment)
+            venv.EnvBuilder(with_pip=False).create(environment)
             python = environment / ('Scripts/python.exe' if windows else 'bin/python')
-            subprocess.run([str(python), '-m', 'pip', 'install', '--no-index', str(wheels[0])], check=True)
+            subprocess.run([sys.executable, '-m', 'pip', '--python', str(python), 'install', '--no-index', str(wheels[0])], check=True)
             command('python-qualification', [str(python), str(ROOT / 'scripts/qualify_python.py'),
                             '--wheel', str(wheels[0]), '--output', str(folder / 'python-qualification.json')],
                            cwd=environment, env=env)
