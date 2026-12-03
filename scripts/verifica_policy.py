@@ -3,7 +3,7 @@ import hashlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PIN = "09f47749e59fdf518e49386975b2f58fb8a61b9ade91da7db3136ab5f3bc78d0  plenora-dependencies.toml"
+PIN = "2c4be41fe50be84d7dcc77c222a655190fdf6e78e2beb19b2f90cc3f108fcd21  plenora-dependencies.toml"
 
 
 def check(root=ROOT):

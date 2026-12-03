@@ -2,6 +2,10 @@
 
 ## 4.1.0 — Non rilasciata
 
+- Dipendenze: url 2.5.9 (RUSTSEC-2026-0592), curve25519-dalek 5.1.0 (RUSTSEC-2026-0620),
+  form_urlencoded 1.2.3, pin-project-lite 0.2.19 (0.2.17 ritirata) nel lock del workspace e
+  del fuzz; riferimenti della politica comune aggiornati, via le dieci eccezioni `windows-sys`
+  0.59.0/0.60.2 i cui genitori ora puntano alla 0.61.2.
 - Processo di famiglia: un solo comando di qualifica (`python scripts/qualifica.py
   --solo-verifica`, verbale JSON, gruppi `rust`, `statici`, `windows`) con il piano
   in `scripts/piano_gate.py`; quattro workflow (`ci.yml` su push e PR, `notturno.yml`
