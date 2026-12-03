@@ -37,6 +37,11 @@ def build(release, target, *, source_members, wheel_tag, extra=()):
         'storage-sbom.cdx.json': json.dumps({'target': target}).encode(),
         'adoption-manifest-v4.json': json.dumps({'adopted': target}).encode(),
         'qualification-sbom.cdx.json': b'{"tools": true}',
+        'plenora-storage.exe' if 'windows' in target else 'plenora-storage': b'MZ' + target.encode(),
+        'python-tests.json': json.dumps({'passed': target}).encode(),
+        'python-tests.log': b'log ' + target.encode(),
+        'source-consumer.json': json.dumps({'consumer': target}).encode(),
+        'source-consumer.log': b'consumer ' + target.encode(),
     }
     files.update(extra)
     for name, data in files.items():
@@ -64,6 +69,13 @@ class ReleaseAssetsTests(unittest.TestCase):
             self.assertIn(f'plenora-storage-{VERSION}-x86_64-unknown-linux-gnu.adoption-manifest-v4.json', names)
             self.assertNotIn('qualification-sbom.cdx.json', names)
             self.assertNotIn('storage-sbom.cdx.json', names)
+            # Per-target documents never collide: each carries its target; the raw executable stays in its archive.
+            for target in release_assets.TARGETS:
+                for document in ('python-tests.json', 'python-tests.log', 'source-consumer.json', 'source-consumer.log'):
+                    self.assertIn(f'plenora-storage-{VERSION}-{target}.{document}', names)
+                    self.assertNotIn(document, names)
+            self.assertFalse({'plenora-storage', 'plenora-storage.exe'} & names)
+            self.assertEqual(len(names), 1 + 1 + 1 + 2 * (1 + 1 + 6) + 1)  # crate, source, contracts, per target, index
             sums = dict(line.split('  ', 1)[::-1] for line in (output / 'SHA256SUMS').read_text().splitlines())
             self.assertEqual(set(sums), set(published))
             for name, sha in sums.items():

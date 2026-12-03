@@ -1,9 +1,13 @@
 """Assemble the GitHub release assets of a tag from the two verified target builds.
 
-Shared archives (crates, source, contracts) are published once, from the Linux
-build; the Windows copies must carry the same content. Platform files keep their
-names; SBOM and adoption manifest take the target as prefix. SHA256SUMS covers
-the published set. Nothing is downloaded or uploaded here.
+Every artifact a target manifest declares is one of four kinds, by name:
+shared archives (crates, source, contracts) are published once, from the Linux
+build, after the Windows copy proved to carry the same content; platform files
+(wheels, CLI archives) carry their target in the name and keep it; the raw CLI
+executable and the qualification SBOM are not assets; every other file is a
+per-target document (SBOM, adoption manifest, test and consumer reports) and
+takes the target as prefix, so two targets can never collide on a name.
+SHA256SUMS covers the published set. Nothing is downloaded or uploaded here.
 """
 import argparse
 import hashlib
@@ -18,7 +22,8 @@ import strict_json
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGETS = ('x86_64-unknown-linux-gnu', 'x86_64-pc-windows-msvc')
-TARGET_DOCUMENTS = ('storage-sbom.cdx.json', 'adoption-manifest-v4.json')
+# Built for the qualification only, or carried by the CLI archive: not assets.
+UNPUBLISHED = ('qualification-sbom.cdx.json', 'plenora-storage', 'plenora-storage.exe')
 
 
 def digest(path):
@@ -32,6 +37,16 @@ def require(condition, message):
 
 def is_shared(name):
     return name.endswith(('.crate', '-source.tar.gz')) or name.startswith('plenora-storage-contracts-')
+
+
+def is_platform(name, target):
+    return name.endswith('.whl') or f'-{target}.' in name
+
+
+def public_name(name, version, target):
+    if is_shared(name) or is_platform(name, target):
+        return name
+    return f'plenora-storage-{version}-{target}.' + name.removeprefix('storage-')
 
 
 def members_digest(archive):
@@ -76,8 +91,6 @@ def assemble(release, output):
     linux = release / TARGETS[0]
     for item in manifests[TARGETS[0]]['artifacts']:
         name = item['name']
-        if name in TARGET_DOCUMENTS or name == 'qualification-sbom.cdx.json':
-            continue
         if is_shared(name):
             copies = [release / target / name for target in TARGETS]
             require(all(path.is_file() for path in copies), 'shared archive missing on one target: ' + name)
@@ -87,14 +100,10 @@ def assemble(release, output):
         folder = release / target
         for item in manifests[target]['artifacts']:
             name = item['name']
-            if is_shared(name) or name == 'qualification-sbom.cdx.json':
+            if is_shared(name) or name in UNPUBLISHED:
                 continue
             require(digest(folder / name) == item['sha256'], 'artifact differs from its manifest: ' + name)
-            if name in TARGET_DOCUMENTS:
-                public = f'plenora-storage-{version}-{target}.' + name.removeprefix('storage-')
-            else:
-                public = name
-            publish(folder / name, public)
+            publish(folder / name, public_name(name, version, target))
     require(sum(name.endswith('.whl') for name in published) == 2, 'expected one wheel per target')
     require(sum(name.endswith(('.zip', f'-{TARGETS[0]}.tar.gz')) for name in published) == 2,
             'expected one CLI archive per target')

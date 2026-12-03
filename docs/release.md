@@ -42,8 +42,9 @@ in compilazione, anche dalla libreria SMB autonoma. Quattro workflow:
   inventaria i componenti nativi; infine `release_assets.py` verifica i due
   target con `verify_release.py`, compone gli asset (archivi condivisi una volta
   sola dai byte Linux, con contenuto confrontato a quello Windows; file di
-  piattaforma per target; SBOM e manifesto di adozione con il target nel nome;
-  `SHA256SUMS` sull'insieme), esercita la CLI Linux estratta e pubblica la
+  piattaforma per target; SBOM, manifesto di adozione e rapporti con il target
+  nel nome; l'eseguibile nudo resta nel suo archivio; `SHA256SUMS`
+  sull'insieme), esercita la CLI Linux estratta e pubblica la
   release GitHub con le note prese dal CHANGELOG (`release_notes.py`). Una
   release esistente non viene mai sostituita.
 
@@ -151,14 +152,14 @@ directory candidata: spostare gli asset alfa in `dist/1.0.0` non li promuove.
 modalità ottimizzata disabiliterebbe le asserzioni su cui si basano alcuni
 controlli.
 
-Il sorgente condiviso si confronta sul flusso tar non compresso: SHA-256 del tar
-prodotto da `git archive`, identico su ogni piattaforma per nomi, modi, ordine e
-date dei membri. Resta fuori solo il compressore gzip: CPython 3.14 su Windows
-usa zlib-ng, su Linux zlib, e i byte compressi differiscono. `release_assets.py`
-pubblica i byte del gzip Linux qualificato dopo il confronto del contenuto con la
-copia Windows; i due manifest conservano i rispettivi digest. CLI, wheel, crate,
-contratti e report mantengono digest esatti per target o singola istanza; non si
-pretende uguaglianza tra build indipendenti.
+Gli archivi condivisi (sorgente, crate, contratti) si confrontano per membri:
+nome e SHA-256 di ogni file regolare dell'archivio, cioè quello che un
+consumatore estrae. Restano fuori i metadati del tar e del gzip, che ogni
+piattaforma scrive a modo suo (date e proprietari dei membri; CPython 3.14 su
+Windows usa zlib-ng, su Linux zlib). `release_assets.py` pubblica i byte Linux
+qualificati dopo il confronto con la copia Windows; i due manifest conservano i
+rispettivi digest. CLI, wheel e rapporti mantengono digest esatti per target;
+non si pretende uguaglianza tra build indipendenti.
 
 ## Scelte TLS e crittografiche
 
