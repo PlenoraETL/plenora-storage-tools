@@ -13,7 +13,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 GRUPPI = {
     'rust': {'cargo-fetch', 'fmt', 'clippy', 'clippy-all-features', 'anti-panic', 'workspace',
-             'build-cli', 'check-features', 'rust-docs'},
+             'build-cli', 'check-features', 'rust-docs', 'sbom', 'sbom-check', 'sbom-qualifica',
+             'sbom-qualifica-check', 'source-bundle'},
     'statici': set(),
 }
 # Su Windows il checkout con autocrlf cambia i byte dei sorgenti: l'inventario esatto dei pacchetti
@@ -43,10 +44,9 @@ AMBIENTI_CI = (
     '.github/workflows/notturno.yml:dipendenze[0]',
     '.github/workflows/notturno.yml:conformance[0]',
     '.github/workflows/notturno.yml:windows-native[0]',
-    '.github/workflows/notturno.yml:source-bundle[0]',
     '.github/workflows/lunghe.yml:transfers[0]',
-    '.github/workflows/lunghe.yml:parser-fuzz[0]',
     '.github/workflows/lunghe.yml:disk-pressure[0]',
+    '.github/workflows/lunghe.yml:parser-fuzz[0]',
     '.github/workflows/release.yml:linux[0]',
     '.github/workflows/release.yml:windows[0]',
     '.github/workflows/release.yml:python-compatibility[0]',
@@ -82,12 +82,17 @@ def piano(rigenera=False):
         name = 'statico/' + command[0]
         add(name, [py, 'scripts/' + command[0], *command[1:]])
         GRUPPI['statici'].add(name)
+    add('sbom', [py, 'scripts/render_sbom.py', 'target/storage-sbom.cdx.json'])
+    add('sbom-check', [py, 'scripts/render_sbom.py', 'target/storage-sbom.cdx.json', '--check'])
+    add('sbom-qualifica', [py, 'scripts/render_sbom.py', 'target/qualification-sbom.cdx.json', '--qualification'])
+    add('sbom-qualifica-check', [py, 'scripts/render_sbom.py', 'target/qualification-sbom.cdx.json', '--qualification', '--check'])
+    add('source-bundle', [py, 'scripts/package_source.py'])
     add('deny', ['cargo', 'deny', '--locked', 'check'],
         deferred='Workflow notturno: dipendenze (cargo-audit, cargo-deny, audit del fork SMB)')
-    add('sbom', [py, 'scripts/render_sbom.py', 'target/storage-sbom.cdx.json', '--check'],
-        deferred='Workflow release: linux e windows (build_release rende e verifica lo SBOM)')
-    add('source-bundle', [py, 'scripts/package_source.py'],
-        deferred='Workflow notturno: source-bundle (consumer Rust esterno compilato dal bundle)')
+    add('fuzz-replay', [py, 'scripts/fuzz_parsers.py', '--seconds', '0'],
+        deferred='Workflow notturno: parser-fuzz (toolchain nightly in Docker)')
+    add('coverage', ['bash', 'scripts/coverage.sh'],
+        deferred='Workflow notturno: coverage (fixture Docker)')
     for job in AMBIENTI_CI:
         commands.append(dict(gate='ambiente/' + job, ambiente={},
             motivo='Docker, matrice, toolchain o campagna: ' + job,
