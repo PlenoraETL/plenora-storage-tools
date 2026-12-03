@@ -33,14 +33,14 @@ pub type BoxError = Box<dyn std::error::Error + Send + Sync>;
 const PIECE: usize = 64 * 1024;
 
 /// A request body whose data re-arms the clock as the transport takes it, split
-/// into pieces of at most [`PIECE`] bytes.
+/// into pieces of at most `PIECE` bytes.
 ///
 /// Only non-empty data is progress: empty frames, trailers, the end of the body
 /// and errors leave the clock running.
 pub struct RequestBody<B> {
     inner: B,
     inactivity: Inactivity,
-    /// The rest of a data frame larger than [`PIECE`].
+    /// The rest of a data frame larger than `PIECE`.
     rest: Option<Bytes>,
 }
 
