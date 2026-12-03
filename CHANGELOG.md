@@ -1,6 +1,6 @@
 # Changelog
 
-## 4.1.0 — Non rilasciata
+## 4.1.0 — 2026-12-03
 
 - Lotto libreria (raccolta in C:/pg/piani/st-rest-raccolta-libreria-03-12.md). Un solo punto di
   ammissione: l'engine valida una volta connessione e contratto, chiavi e prefissi, il limite di
