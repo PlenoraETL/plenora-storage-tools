@@ -63,7 +63,7 @@ La policy è invariata: +10% sulle mediane, +20% sul p95, +10% sul massimo RSS,
 con margini assoluti minimi di 10 e 20 ms per i tempi. Il validatore finale
 ha ricalcolato gli esiti dai campioni originali. Non è una promessa di throughput.
 
-Il workflow [reliability](../.github/workflows/reliability.yml) espone ora
+Il workflow `reliability` espone ora
 `candidate_run`, `baseline_tag` e `baseline_sha256` per riprodurre questa
 modalità sui binari esatti. L'aggiornamento operativo ha superato la
 [propria CI](https://github.com/PlenoraETL/plenora-storage-tools/actions/runs/36675809877)

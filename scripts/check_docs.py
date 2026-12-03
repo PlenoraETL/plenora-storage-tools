@@ -1,12 +1,12 @@
-"""Check generated state, SDK guides, local links, anchors and Python examples."""
+"""Check SDK versions, local links, anchors, Python examples and script commands."""
 import ast
 import re
 from pathlib import Path
 import tomllib
 from urllib.parse import unquote
-from render_state import ROOT, render
 from versioning import workspace_version
-from render_api_inventory import render as render_api_inventory
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def anchors(text):
@@ -44,9 +44,6 @@ def check_document(path, root=ROOT):
 
 
 def main():
-    expected = render()
-    assert (ROOT / 'docs/STATO.md').read_text(encoding='utf-8') == expected, 'run scripts/render_state.py'
-    assert (ROOT / 'docs/API-INVENTORY.md').read_text(encoding='utf-8') == render_api_inventory(), 'run scripts/render_api_inventory.py'
     version = workspace_version()
     pyproject = tomllib.loads((ROOT / 'crates/plenora-storage-py/pyproject.toml').read_text())
     assert pyproject['project']['version'] == version.python, 'Python and native versions differ'
@@ -55,7 +52,7 @@ def main():
              *sorted((ROOT / 'crates').glob('plenora-storage-*/docs/**/*.md'))]
     for path in paths:
         check_document(path)
-    print('PASS generated state, SDK versions, documentation links, anchors and Python examples')
+    print('PASS SDK versions, documentation links, anchors and Python examples')
 
 
 if __name__ == '__main__':

@@ -21,7 +21,7 @@ class SBOMTests(unittest.TestCase):
         # Parsing requirements is insensitive to CRLF, but their byte digests
         # must match when both platform inventories are sealed together.
         inputs = ['.gitattributes', 'Cargo.toml', 'Cargo.lock',
-                  'fuzz/Cargo.lock', 'tools/api-inventory/Cargo.lock',
+                  'fuzz/Cargo.lock',
                   'crates/plenora-smb2/PROVENANCE.md']
         inputs.extend(path.relative_to(sbom.ROOT).as_posix()
                       for path in (sbom.ROOT / 'scripts').glob('requirements-*.txt'))
@@ -98,7 +98,7 @@ class SBOMTests(unittest.TestCase):
         for edge in document['dependencies']:
             self.assertTrue(set(edge['dependsOn']).issubset(refs))
         roots = [c for c in document['components'] if c['type'] == 'application']
-        self.assertEqual({c['name'] for c in roots}, {'fuzz', 'tools/api-inventory'})
+        self.assertEqual({c['name'] for c in roots}, {'fuzz'})
         python = [c for c in document['components'] if c.get('purl', '').startswith('pkg:pypi/')]
         self.assertTrue(any(c['name'] == 'maturin' for c in python))
         self.assertTrue(any(c['name'] == 'mypy' for c in python))

@@ -7,17 +7,9 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from fixture_s3 import error_code
 from qualify_s3_disk_pressure import validate
-from release_evidence import validate_bundle
 
 
 class DiskPressureTests(unittest.TestCase):
-    def test_patch_and_prereleases_require_backend_pressure_evidence(self):
-        import tempfile
-        with tempfile.TemporaryDirectory() as temporary:
-            for version in ('2.0.1', '2.0.1a1', '2.1.0'):
-                with self.subTest(version=version), self.assertRaisesRegex(ValueError, 'disk-pressure'):
-                    validate_bundle(Path(temporary), 'a' * 40,
-                                    {'x86_64-unknown-linux-gnu': {'binary_sha256': 'b' * 64}}, version)
 
     def report(self):
         scripts = Path(__file__).resolve().parents[1]

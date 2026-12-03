@@ -29,6 +29,6 @@ The [operational limits](release.md#ambito-e-limiti-operativi) still apply.
 
 Qualification requires new evidence on the final 3.0.1 artifacts, including
 the full two-hour soak in both transfer modes. 3.0.0 receipts do not qualify
-3.0.1. The [campaign](release-campaign.md#campagna-301) compares the verified
+3.0.1. The `campaign` compares the verified
 3.0.0 Linux CLI baseline with the final 3.0.1 candidate in a new paired
 32-round ABBA measurement, under the existing performance policy.

@@ -1,0 +1,183 @@
+name: Controlli settimanali
+concurrency:
+  group: notturno-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash --noprofile --norc -euo pipefail {0}
+env:
+  CARGO_TERM_COLOR: always
+  CANDIDATE_SHA: ${{ inputs.candidate_sha || github.sha }}
+jobs:
+  coverage:
+    name: coverage di produzione Rust, CLI e Python sulle fixture Docker
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        ref: ${{ env.CANDIDATE_SHA }}
+        persist-credentials: false
+    - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+      with:
+        python-version-file: .python-version
+    - run: python3 -m unittest discover -s scripts/tests -p test_fixture_startup.py -v
+    - run: docker compose build storage-rust
+    - run: bash scripts/prepare-fixtures.sh
+    - run: bash scripts/prepare-extended-fixtures.sh
+    - name: Misura dei sorgenti di produzione attraverso Rust, CLI e Python
+      run: docker compose -f docker-compose.yml -f compose.extended.yml run --rm --no-deps storage-rust bash scripts/coverage.sh
+    - if: always()
+      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      with:
+        name: production-coverage
+        path: |
+          .fixtures/evidence/coverage-*.json
+          .fixtures/evidence/coverage-*.log
+          .fixtures/evidence/rust-coverage.json
+        include-hidden-files: true
+    - if: always()
+      run: docker compose -f docker-compose.yml -f compose.extended.yml down
+  parser-fuzz:
+    name: replay fuzz dei parser e budget di lavoro
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      FUZZ_SECONDS: '0'
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        ref: ${{ env.CANDIDATE_SHA }}
+        persist-credentials: false
+    - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+      with:
+        python-version-file: .python-version
+    - run: docker build -t storage-parser-fuzz -f fuzz/Dockerfile .
+    - name: Grafo delle dipendenze fuzz dal lock
+      run: docker run --rm -v "$PWD:/workspace" -v storage-fuzz-registry:/usr/local/cargo/registry storage-parser-fuzz cargo +nightly-2026-09-20 fetch --manifest-path fuzz/Cargo.toml --locked
+    - name: Parser senza rete
+      run: docker run --rm --network none -e FUZZ_SECONDS -v "$PWD:/workspace" -v storage-fuzz-registry:/usr/local/cargo/registry storage-parser-fuzz python3 scripts/fuzz_parsers.py --seconds "$FUZZ_SECONDS"
+    - if: always()
+      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      with:
+        name: parser-fuzz-evidence
+        path: target/parser-fuzz/
+        if-no-files-found: error
+  dipendenze:
+    name: politica comune, avvisi, licenze e nome upstream SMB
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        ref: ${{ env.CANDIDATE_SHA }}
+        persist-credentials: false
+    - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+      with:
+        python-version-file: .python-version
+    - name: Pin e snapshot della politica
+      run: python3 scripts/verifica_policy.py
+    - name: Politica comune dipendenze Plenora
+      env:
+        PLENORA_REPO: plenora-storage-tools
+      run: |
+        cd .ci/plenora-dependencies
+        python3 controlla_dipendenze.py --repo ../.. --nome "$PLENORA_REPO" --json ../../dipendenze-report.json
+    - if: always()
+      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      with:
+        name: dependency-policy
+        path: dipendenze-report.json
+    - run: cargo install cargo-audit --version 0.22.2 --locked
+    - run: cargo install cargo-deny --version 0.20.2 --locked
+    - run: cargo audit --deny warnings
+    - run: cargo audit --file fuzz/Cargo.lock --deny warnings
+    - run: python3 scripts/audit_smb_upstream.py
+    - run: cargo deny --locked check
+  conformance:
+    name: suite completa, candidato Linux e qualifica sulle fixture Docker
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        ref: ${{ env.CANDIDATE_SHA }}
+        fetch-depth: 0
+        persist-credentials: false
+    - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+      with:
+        python-version-file: .python-version
+    - run: docker compose build storage-rust
+    - run: python3 scripts/run_logged.py .fixtures/prepare-fixtures.log bash scripts/prepare-fixtures.sh
+    - run: python3 scripts/run_logged.py .fixtures/prepare-extended-fixtures.log bash scripts/prepare-extended-fixtures.sh
+    - name: Rust, contratti e CLI contro le fixture
+      run: python3 scripts/run_logged.py target/release-readiness/docker-conformance.log docker compose -f docker-compose.yml -f compose.extended.yml run --rm --no-deps storage-rust
+    - name: Candidato Linux costruito e qualificato in Bookworm
+      run: |
+        docker compose -f docker-compose.yml -f compose.extended.yml run --rm --no-deps storage-rust bash -c '
+          set -euo pipefail
+          version="$(python3 scripts/release_version.py)"
+          cargo fetch --locked
+          python3 scripts/run_logged.py target/release-evidence/build-linux.log python3 scripts/build_release.py
+          cp .fixtures/ca.crt /usr/local/share/ca-certificates/plenora-storage-fixture.crt
+          update-ca-certificates
+          python3 scripts/qualify_target.py "dist/$version/x86_64-unknown-linux-gnu"
+        '
+    - if: always()
+      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      with:
+        name: linux-qualification
+        path: |
+          .fixtures/*.log
+          .fixtures/extended/certificate-generation.log
+          .fixtures/evidence/
+          target/release-readiness/*.json
+          target/release-readiness/*.log
+          target/release-evidence/
+          target/python-wheels/python-tests.*
+        include-hidden-files: true
+    - if: always()
+      run: docker compose -f docker-compose.yml -f compose.extended.yml down
+  windows-native:
+    name: candidato Windows e regressioni su localhost
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        ref: ${{ env.CANDIDATE_SHA }}
+        fetch-depth: 0
+        persist-credentials: false
+    - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # 1.98.1
+      with:
+        toolchain: '1.98.1'
+    - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+      with:
+        python-version-file: .python-version
+    - run: python -m pip install --disable-pip-version-check -r scripts/requirements-quality.txt
+    - run: cargo fetch --locked
+    - run: python scripts/run_logged.py target/release-evidence/build-windows.log python scripts/build_release.py
+    - name: Qualifica del binario su localhost
+      shell: pwsh
+      run: |
+        $version = python scripts/release_version.py
+        python scripts/qualify_windows_candidate.py dist/$version
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    - if: always()
+      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      with:
+        name: windows-qualification
+        path: |
+          target/release-evidence/
+          target/release-readiness/*.json
+'on':
+  schedule:
+  - cron: 17 5 * * 1
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      candidate_sha:
+        type: string
+        required: false

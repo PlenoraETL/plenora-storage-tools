@@ -3,7 +3,7 @@
 Questa baseline descrive il comportamento del codice della serie alfa, non
 attesta il completamento di M1 o la compatibilità di una release stabile.
 L'inventario di provider, operazioni e contratti resta quello generato in
-[STATO.md](STATO.md). Le garanzie dei provider e i limiti di trasferimento
+`STATO.md`. Le garanzie dei provider e i limiti di trasferimento
 restano vincolati alle prove descritte in [release.md](release.md).
 
 ## Superfici e responsabilità
@@ -127,11 +127,11 @@ La [CI](../.github/workflows/ci.yml) esegue già i gate di questa baseline:
   mapping degli errori e confronto diretto tra helper Rust ed envelope CLI.
 - `scripts/build_python.py` e `scripts/check_installed_sdk.py`: test della wheel
   installata, parità sync/async, redazione e risultati della cancellazione;
-  matrice CPython 3.10–3.14 su Windows e Linux.
+  matrice CPython dalla 3.10 alla 3.14 (oggi solo 3.14) su Windows e Linux.
 - `scripts/check_features.py`: discovery coerente con i provider compilati.
 - `scripts/check_docs.py`: inventario generato, versioni e link della documentazione.
 
-L'[inventario generato](API-INVENTORY.md) collega le firme complete dei sette
+L'`inventario generato` collega le firme complete dei sette
 crate Rust, gli snapshot CLI/Python e i requisiti dei contratti. La
 [baseline](../api/README.md) della serie alfa è ora protetta dalla CI sui due
 target e dal workflow di release. Il controllo è conservativo: blocca anche

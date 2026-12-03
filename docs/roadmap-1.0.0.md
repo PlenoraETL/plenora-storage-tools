@@ -41,7 +41,7 @@ testati senza patch manuali nascoste e senza dipendenze interne su registry.
 - Esistono build, test, SBOM e qualifica locale. La 0.2.2 ha superato 1.139 test
   Rust Windows e 1.149 Linux; CLI e SDK sono stati provati sui nove provider.
   Vedere il [resoconto delle dipendenze](dependency-update-0.2.2.md).
-- Il workflow [release-candidate](../.github/workflows/release-candidate.yml)
+- Il workflow `release-candidate`
   carica artefatti Actions, ma non pubblica una GitHub Release e non riunisce
   automaticamente tutta la qualifica richiesta per i due target.
 - La CI di `78fc26f` risultava ancora in corso durante l'analisi. La precedente
@@ -94,7 +94,7 @@ proposto: sorgente 0.2.2 -> eventuali iterazioni di sviluppo -> 1.0.0-rc.N -> 1.
 ### M1 — Contratti stabili
 
 La [baseline comportamentale](api-1.0.md) descrive le superfici e collega i test
-di coerenza degli errori. L'[inventario generato](API-INVENTORY.md) e i gate
+di coerenza degli errori. L'`inventario generato` e i gate
 Rust/CLI/Python proteggono ora la baseline alfa. Restano per il congelamento
 stabile la qualifica delle garanzie per provider e il riferimento alla release
 definitiva: non si attribuisce alla baseline alfa una qualifica di produzione.

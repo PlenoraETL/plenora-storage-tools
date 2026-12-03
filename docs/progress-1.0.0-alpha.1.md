@@ -61,7 +61,7 @@ dell'eseguibile archiviato con quelli del binario qualificato. Test negativi
 rifiutano eseguibili differenti e pacchetti senza licenze. L'avvio di una CLI
 Windows estratta dallo ZIP è stato verificato fuori dal checkout.
 
-Il [workflow di affidabilità](../.github/workflows/reliability.yml) contiene
+Il `workflow di affidabilità` contiene
 misure di memoria/concorrenza, coverage, 2.000 mutazioni CLI riproducibili e
 prove SDK continuative. La coverage rimane una baseline: include i test inline
 Rust ed esclude il fork SMB dal totale del prodotto. Non è ancora un insieme

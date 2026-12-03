@@ -1,127 +1,309 @@
-name: release
-run-name: Publish ${{ inputs.tag }}
-
-on:
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: Existing tag with a draft release and qualification-input.tar.gz
-        required: true
-        type: string
-
-concurrency:
-  group: storage-release-${{ inputs.tag }}
-  cancel-in-progress: false
-
+name: Rilascio dal tag
 permissions:
   contents: read
-
+  actions: read
+concurrency:
+  group: rilascio-${{ github.ref }}
+  cancel-in-progress: false
+defaults:
+  run:
+    shell: bash --noprofile --norc -euo pipefail {0}
 env:
-  RELEASE_TAG: ${{ inputs.tag }}
-  GH_TOKEN: ${{ github.token }}
-  GH_REPO: ${{ github.repository }}
-
+  CARGO_TERM_COLOR: always
 jobs:
-  qualify:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    permissions:
-      contents: write
+  identita:
+    runs-on: ubuntu-latest
+    outputs:
+      revisione: ${{ steps.tag.outputs.revisione }}
+      versione: ${{ steps.tag.outputs.versione }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          ref: ${{ inputs.tag }}
-          fetch-depth: 0
-      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87
-        with:
-          toolchain: '1.98.1'
-      - run: cargo fetch --locked
-      - uses: actions/setup-python@e797f83bcb11b83ae66e0230d6156d7c80228e7c # v6.0.0
-        with:
-          python-version-file: .python-version
-      - run: python -m pip install -r scripts/requirements-quality.txt
-      - name: Validate the draft and download its qualification input
-        run: |
-          python scripts/release_publication.py draft --tag "$RELEASE_TAG"
-          gh release download "$RELEASE_TAG" --pattern qualification-input.tar.gz --dir target/release-input
-      - name: Recheck all release evidence before uploading distribution files
-        run: |
-          python scripts/release_publication.py prepare --tag "$RELEASE_TAG" \
-            --archive target/release-input/qualification-input.tar.gz --directory target/publication
-          python scripts/release_publication.py upload --tag "$RELEASE_TAG" --directory target/publication
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: verified-publication
-          path: target/publication/
-          if-no-files-found: error
-
-  download-smoke:
-    needs: qualify
-    # Draft releases are visible only with push access; read-only tokens cannot
-    # discover the unpublished assets. See docs/release-evidence-bundle.md.
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        fetch-depth: 0
+        persist-credentials: false
+    - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+      with:
+        python-version-file: .python-version
+    - name: Tag, versione del workspace e albero pulito
+      id: tag
+      run: |
+        version="$(python3 scripts/release_version.py)"
+        test "v${version}" = "${GITHUB_REF_NAME}"
+        test -z "$(git status --porcelain)"
+        echo "revisione=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+        echo "versione=${version}" >> "$GITHUB_OUTPUT"
+  ci:
+    needs: identita
+    uses: ./.github/workflows/ci.yml
+    with:
+      candidate_sha: ${{ needs.identita.outputs.revisione }}
+  notturno:
+    needs: identita
     permissions:
-      contents: write
+      contents: read
+      actions: read
+    uses: ./.github/workflows/notturno.yml
+    with:
+      candidate_sha: ${{ needs.identita.outputs.revisione }}
+  linux:
+    name: candidato Linux costruito e qualificato in Bookworm
+    needs: identita
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        fetch-depth: 0
+        persist-credentials: false
+    - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+      with:
+        python-version-file: .python-version
+    - run: docker compose build storage-rust
+    - run: bash scripts/prepare-fixtures.sh
+    - run: bash scripts/prepare-extended-fixtures.sh
+    - name: Suite completa contro le fixture
+      run: python3 scripts/run_logged.py target/release-evidence/x86_64-unknown-linux-gnu-tests.log docker compose -f docker-compose.yml -f compose.extended.yml run --rm --no-deps storage-rust
+    - name: Build e qualifica del candidato
+      run: |
+        docker compose -f docker-compose.yml -f compose.extended.yml run --rm --no-deps storage-rust bash -c '
+          set -euo pipefail
+          version="$(python3 scripts/release_version.py)"
+          cargo fetch --locked
+          python3 scripts/run_logged.py .fixtures/evidence/build-linux.log python3 scripts/build_release.py
+          cp .fixtures/ca.crt /usr/local/share/ca-certificates/plenora-storage-fixture.crt
+          update-ca-certificates
+          python3 scripts/run_logged.py .fixtures/evidence/qualify-linux.log python3 scripts/qualify_target.py "dist/$version/x86_64-unknown-linux-gnu"
+        '
+    - name: File distribuiti di questa build
+      id: built
+      env:
+        VERSION: ${{ needs.identita.outputs.versione }}
+      run: |
+        folder="dist/$VERSION/x86_64-unknown-linux-gnu"
+        test -f "$folder/plenora-storage-$VERSION-x86_64-unknown-linux-gnu.tar.gz"
+        test -f "$folder/plenora-storage-$VERSION-source.tar.gz"
+        test -f "$folder/storage-sbom.cdx.json"
+        test "$(find "$folder" -maxdepth 1 -name 'plenora_storage-*.whl' | wc -l)" -eq 1
+        echo "folder=$folder" >> "$GITHUB_OUTPUT"
+        echo "archive=$folder/plenora-storage-$VERSION-x86_64-unknown-linux-gnu.tar.gz" >> "$GITHUB_OUTPUT"
+    - name: Attestazione della provenienza
+      uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+      with:
+        subject-path: |
+          ${{ steps.built.outputs.archive }}
+          ${{ steps.built.outputs.folder }}/plenora_storage-*.whl
+          ${{ steps.built.outputs.folder }}/plenora-storage-*-source.tar.gz
+    - name: Attestazione dello SBOM
+      uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+      with:
+        subject-path: |
+          ${{ steps.built.outputs.archive }}
+          ${{ steps.built.outputs.folder }}/plenora_storage-*.whl
+          ${{ steps.built.outputs.folder }}/plenora-storage-*-source.tar.gz
+        sbom-path: ${{ steps.built.outputs.folder }}/storage-sbom.cdx.json
+    - if: always()
+      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      with:
+        name: release-diagnostics-linux
+        path: |
+          target/release-evidence/
+          .fixtures/evidence/
+          target/release-readiness/*-collection.json
+        include-hidden-files: true
+    - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      with:
+        name: storage-candidate-linux
+        path: dist/
+        if-no-files-found: error
+    - if: always()
+      run: docker compose -f docker-compose.yml -f compose.extended.yml down
+  windows:
+    name: candidato Windows costruito e qualificato su localhost
+    needs: identita
+    runs-on: windows-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        fetch-depth: 0
+        persist-credentials: false
+    - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # 1.98.1
+      with:
+        toolchain: '1.98.1'
+    - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+      with:
+        python-version-file: .python-version
+    - run: cargo fetch --locked
+    - run: python -m pip install --disable-pip-version-check -r scripts/requirements-quality.txt
+    - run: python scripts/run_logged.py target/release-evidence/build-windows.log python scripts/build_release.py
+    - name: Qualifica del binario su localhost
+      shell: pwsh
+      run: |
+        $version = python scripts/release_version.py
+        python scripts/qualify_windows_candidate.py dist/$version
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    - name: File distribuiti di questa build
+      id: built
+      env:
+        VERSION: ${{ needs.identita.outputs.versione }}
+      run: |
+        folder="dist/$VERSION/x86_64-pc-windows-msvc"
+        test -f "$folder/plenora-storage-$VERSION-x86_64-pc-windows-msvc.zip"
+        test -f "$folder/plenora-storage-$VERSION-source.tar.gz"
+        test -f "$folder/storage-sbom.cdx.json"
+        test "$(find "$folder" -maxdepth 1 -name 'plenora_storage-*.whl' | wc -l)" -eq 1
+        echo "folder=$folder" >> "$GITHUB_OUTPUT"
+        echo "archive=$folder/plenora-storage-$VERSION-x86_64-pc-windows-msvc.zip" >> "$GITHUB_OUTPUT"
+    - name: Attestazione della provenienza
+      uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+      with:
+        subject-path: |
+          ${{ steps.built.outputs.archive }}
+          ${{ steps.built.outputs.folder }}/plenora_storage-*.whl
+          ${{ steps.built.outputs.folder }}/plenora-storage-*-source.tar.gz
+    - name: Attestazione dello SBOM
+      uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+      with:
+        subject-path: |
+          ${{ steps.built.outputs.archive }}
+          ${{ steps.built.outputs.folder }}/plenora_storage-*.whl
+          ${{ steps.built.outputs.folder }}/plenora-storage-*-source.tar.gz
+        sbom-path: ${{ steps.built.outputs.folder }}/storage-sbom.cdx.json
+    - if: always()
+      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      with:
+        name: release-diagnostics-windows
+        path: |
+          target/release-evidence/
+          target/release-readiness/*-collection.json
+    - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      with:
+        name: storage-candidate-windows
+        path: dist/
+        if-no-files-found: error
+  python-compatibility:
+    name: wheel del candidato su CPython ${{ matrix.python }} (${{ matrix.os }})
+    needs: [linux, windows]
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, windows-latest]
+        python: ['3.14']
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
-    defaults:
-      run:
-        shell: bash
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          ref: ${{ inputs.tag }}
-      - uses: actions/setup-python@e797f83bcb11b83ae66e0230d6156d7c80228e7c # v6.0.0
-        with:
-          python-version-file: .python-version
-      - run: python -m pip install -r scripts/requirements-coverage.txt -r scripts/requirements-sdk-typing.txt
-      - run: gh release download "$RELEASE_TAG" --dir target/downloaded-release
-      - run: python scripts/release_publication.py smoke --directory target/downloaded-release
-      - if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: release-download-${{ runner.os }}
-          path: target/release-download-smoke/
-
-  publish:
-    needs: [qualify, download-smoke]
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+      with:
+        python-version-file: .python-version
+    - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+      with:
+        name: ${{ runner.os == 'Windows' && 'storage-candidate-windows' || 'storage-candidate-linux' }}
+        path: downloaded-wheel
+    - run: python -m pip install --disable-pip-version-check -r scripts/requirements-coverage.txt -r scripts/requirements-sdk-typing.txt
+    - run: python scripts/check_installed_sdk.py downloaded-wheel --coverage --typing --output target/sdk-compatibility
+    - if: always()
+      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      with:
+        name: release-python-${{ matrix.os }}-${{ matrix.python }}
+        path: target/sdk-compatibility/
+  native-components:
+    name: inventario dei componenti nativi degli archivi CLI e delle wheel
+    needs: [linux, windows]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+      with:
+        python-version-file: .python-version
+    - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+      with:
+        pattern: storage-candidate-*
+        path: target/scan-input
+    - uses: anchore/sbom-action/download-syft@3ad7283483fc7af8ff2b4ea19663c2d5ca935e26 # v0.24.2
+      id: syft
+      with:
+        syft-version: v1.52.0
+    - env:
+        SYFT_COMMAND: ${{ steps.syft.outputs.cmd }}
+      run: python scripts/scan_artifacts.py target/scan-input --output target/native-components --syft "$SYFT_COMMAND"
+    - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      with:
+        name: release-native-components
+        path: target/native-components/
+        if-no-files-found: error
+  pubblicazione:
+    name: release GitHub dai due target verificati
+    needs: [identita, ci, notturno, linux, windows, python-compatibility, native-components]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     permissions:
       contents: write
       id-token: write
       attestations: write
       artifact-metadata: write
+    env:
+      VERSION: ${{ needs.identita.outputs.versione }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          ref: ${{ inputs.tag }}
-          fetch-depth: 0
-      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87
-        with:
-          toolchain: '1.98.1'
-      - run: cargo fetch --locked
-      - uses: actions/setup-python@e797f83bcb11b83ae66e0230d6156d7c80228e7c # v6.0.0
-        with:
-          python-version-file: .python-version
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
-        with:
-          name: verified-publication
-          path: target/publication
-      # The release-candidate jobs that compiled these bytes attested their
-      # provenance and SBOM; publishing requires both, from this repository's
-      # workflow, on GitHub-hosted runners and at the tagged commit.
-      - name: Verify build provenance and SBOM attestations of the distributed files
-        # Same function as the local preflight of publish_qualified.py.
-        run: python scripts/release_publication.py attestations --directory target/publication --repository "$GH_REPO"
-      - name: Attest the qualification of the exact distribution assets
-        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
-        with:
-          subject-path: target/publication/*
-          predicate-type: https://github.com/PlenoraETL/plenora-storage-tools/release-qualification/v2
-          predicate-path: target/publication/release-qualification.json
-      - name: Verify the GitHub roundtrip and publish the draft
-        run: python scripts/release_publication.py publish --tag "$RELEASE_TAG" --directory target/publication
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        fetch-depth: 0
+        persist-credentials: false
+    - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # 1.98.1
+      with:
+        toolchain: '1.98.1'
+    - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+      with:
+        python-version-file: .python-version
+    - run: cargo fetch --locked
+    - run: python -m pip install --disable-pip-version-check -r scripts/requirements-quality.txt
+    - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+      with:
+        name: storage-candidate-linux
+        path: dist
+    - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+      with:
+        name: storage-candidate-windows
+        path: dist
+    - name: Manifesti, checksum e inventari dei due target, poi gli asset
+      run: |
+        tar -xzf "dist/$VERSION/x86_64-unknown-linux-gnu/plenora-storage-$VERSION-x86_64-unknown-linux-gnu.tar.gz" -C "$RUNNER_TEMP" plenora-storage
+        chmod +x "$RUNNER_TEMP/plenora-storage"
+        python scripts/release_assets.py "dist/$VERSION" --output target/release-assets --smoke "$RUNNER_TEMP/plenora-storage"
+    - name: Attestazione della qualifica degli asset pubblicati
+      uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+      with:
+        subject-checksums: target/release-assets/SHA256SUMS
+    - name: Note di rilascio dal CHANGELOG
+      run: python3 scripts/release_notes.py "$VERSION" > "$RUNNER_TEMP/release-notes.md"
+    - name: Pubblicazione della release GitHub
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+          echo "Release ${GITHUB_REF_NAME} already exists; refusing to replace attested assets."
+          exit 1
+        fi
+        gh release create "${GITHUB_REF_NAME}" target/release-assets/* \
+          --verify-tag \
+          --title "plenora-storage-tools ${VERSION}" \
+          --notes-file "${RUNNER_TEMP}/release-notes.md"
+'on':
+  push:
+    tags:
+    - v*

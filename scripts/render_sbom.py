@@ -117,7 +117,7 @@ def render_qualification():
     version = tomllib.loads((ROOT / 'Cargo.toml').read_text())['workspace']['package']['version']
     root_ref = f'plenora:storage-tools:{version}:qualification-inventory'
     components, dependencies, roots, properties = [], [], [], []
-    for lockfile in ('fuzz/Cargo.lock', 'tools/api-inventory/Cargo.lock'):
+    for lockfile in ('fuzz/Cargo.lock',):
         document = render(lockfile=lockfile)
         component = document['metadata']['component']
         component['name'] = lockfile.removesuffix('/Cargo.lock')

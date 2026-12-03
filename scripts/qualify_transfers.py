@@ -25,7 +25,7 @@ import uuid
 
 from fixture_connections import ATOMIC, BUFFERED, PROVIDERS, ROOT, fixture
 from performance_order import SCHEME as PAIRED_ORDER, paired_order
-from campaign_state import write_json
+from campaign_model import write_json
 
 
 class OperationFailure(AssertionError):

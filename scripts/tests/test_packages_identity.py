@@ -50,7 +50,7 @@ class SourceIdentityTests(unittest.TestCase):
                  ('crates/plenora-storage-py', 'README.md'),
                  ('cp314-abi3-win_amd64', 'plenora_storage/__init__.py'),
                  ('cp314-abi3-manylinux_2_34_x86_64', 'plenora_storage/__init__.pyi'),
-                 ('qualification', 'README.md'), ('public-documents', 'README.md')]
+                 ]
         for context, name in cases:
             with self.subTest(context=context, name=name):
                 path = gate.path_lookup(gate.tracked_paths(), gate.repository_path(context, name))

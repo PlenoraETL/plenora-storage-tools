@@ -112,9 +112,9 @@ i percorsi bufferizzati verificano il rifiuto previsto dal limite.
 
 Il [workflow Database][db-release] comprende raccolta SBOM, attestazioni e
 allegati alla release. In Storage,
-[release-candidate](../.github/workflows/release-candidate.yml) produce asset
+`release-candidate` produce asset
 Actions e impone già API, fuzz, audit e matrice Python. Tuttavia
-[qualify_release.py](../scripts/qualify_release.py) può emettere
+`qualify_release.py` può emettere
 `qualified_for_publication` senza acquisire tutte le evidenze M3: non richiede
 i report API, fuzz, coverage, matrice CPython completa, trasferimenti, soak e
 benchmark come prerequisiti della ricevuta. La presenza di alcuni gate in CI

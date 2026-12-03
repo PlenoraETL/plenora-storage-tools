@@ -16,7 +16,7 @@ Seguire questi principi non significa avere già la stessa maturità del riferim
 | Motore applicativo condiviso | `plenora-storage-engine::build_engine` compone i provider; CLI e Python usano questa factory |
 | Provider selezionabili | Feature Cargo indipendenti, verificate da `scripts/check_features.py` |
 | SDK Python nativo | PyO3, wheel ABI stabile Python >= 3.14, API sync/asyncio, marker PEP 561 e test della wheel installata |
-| Discovery dal codice | `docs/STATO.md` deriva dai manifest e dall'esecuzione della CLI completa |
+| Discovery dal codice | Il catalogo delle operazioni viene dalla CLI (`capabilities`), senza inventari versionati |
 | Documentazione verificata | `scripts/check_docs.py` verifica inventario, versioni Python e link locali |
 | Inventario dipendenze | SBOM CycloneDX 1.6 deterministico, grafo completo di Cargo.lock e digest degli artefatti |
 | Errori senza payload | Errori Rust preservati in Python; le eccezioni dei resolver vengono sostituite con errori pubblici redatti |
@@ -49,7 +49,7 @@ attende l'esito della chiamata Rust e lo rende disponibile sull'eccezione.
 Il contratto comune Python è incluso nel manifest della wheel, con test della
 distribuzione installata. Esistono gate distinti per parser fuzz, coverage Rust
 per crate e coverage Python sulla wheel installata, descritti nelle
-[prove di affidabilità](reliability.md). Il [gate finale](release-evidence-bundle.md)
+[prove di affidabilità](reliability.md). Il `gate finale`
 richiede l'aggregazione dei report. Per 4.0.0 la policy `storage-release-no-soak-v1` esclude il soak e la sua
 calibrazione dal cancello; gli strumenti restano manuali per una successiva
 campagna della famiglia. Il confronto con release precedenti non è obbligatorio.

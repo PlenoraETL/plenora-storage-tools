@@ -6,8 +6,24 @@ import json
 import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from soak_policy import POLICY, analyze, validate_calibration, validate_cycles
-from release_evidence import validate_soak
-from scripts.tests.test_release_evidence import soak, WHEEL
+from copy import deepcopy
+from fixture_connections import PROVIDERS
+
+WHEEL = 'c' * 64
+
+
+def soak():
+    from soak_policy import POLICY, analyze
+    resources = dict(rss_bytes=1000, threads=4, file_descriptors=10, temporary_files=0)
+    samples = [resources.copy() for _ in range(POLICY['cycles'])]
+    return dict(schema_version=2, policy=deepcopy(POLICY), status='PASS', wheel_sha256=WHEEL,
+                version='1.0.0rc1', elapsed_seconds=1, workers=4, completed_cycles=POLICY['cycles'],
+                warmup_completed=POLICY['warmup_cycles'], providers=list(PROVIDERS), samples=samples,
+                cycle_matrix=[[dict(mode='buffered', provider=p, workers=4, resources=resources.copy()) for p in PROVIDERS] for _ in samples],
+                lifecycle=[[dict(mode='buffered', cancel_phase='resolver', **{k: resources.copy() for k in ('close_before', 'close_after', 'cancel_before', 'cancel_after')})] for _ in samples],
+                warmup_lifecycle=[dict(mode='buffered', cancel_phase='resolver', close_after=resources.copy(), cancel_after=resources.copy())],
+                after_warmup=resources.copy(), analysis=analyze(samples), before_open=resources.copy(), after_close=resources.copy(),
+                after_cancel=resources.copy(), after_provider={p: resources.copy() for p in PROVIDERS})
 
 
 class CyclePolicyTests(unittest.TestCase):
@@ -91,23 +107,6 @@ class CyclePolicyTests(unittest.TestCase):
             with self.subTest(resource=key), self.assertRaises(ValueError):
                 analyze(rows)
 
-    def test_matrix_lifecycle_summary_and_policy_cannot_be_omitted_or_weakened(self):
-        mutations = [lambda r: r['cycle_matrix'][17].pop(),
-                     lambda r: r['cycle_matrix'][17].append(r['cycle_matrix'][17][0]),
-                     lambda r: r['lifecycle'].pop(),
-                     lambda r: r['lifecycle'][17][0].update(cancel_phase='pre-cancelled'),
-                     lambda r: r['lifecycle'][17][0]['close_after'].update(file_descriptors=13),
-                     lambda r: r['lifecycle'][17][0]['cancel_after'].update(temporary_files=1),
-                     lambda r: r['after_close'].update(threads=7),
-                     lambda r: r['samples'][17].update(rss_bytes=float('nan')),
-                     lambda r: r['policy']['window_growth'].update(rss_bytes=10**12),
-                     lambda r: r['analysis']['rss_bytes'].update(window_growth=1),
-                     lambda r: r['cycle_matrix'][17][0]['resources'].update(rss_bytes=10**12)]
-        for mutate in mutations:
-            report = soak()
-            mutate(report)
-            with self.assertRaises((ValueError, KeyError)):
-                validate_soak(report, WHEEL, report['version'])
 
     def test_control_must_detect_real_trend_not_invalid_or_missing_samples(self):
         samples = soak()['samples']

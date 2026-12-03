@@ -130,7 +130,7 @@ non al solo completamento di questi interventi.
 I controlli di dimensione, commenti, dipendenze e rustdoc sono eseguiti dal job
 `product-quality` della [CI](../.github/workflows/ci.yml). Le prove dei casi
 rifiutati fanno parte della suite `scripts/tests` nello stesso job. Le scansioni
-sono raccolte da [release-candidate](../.github/workflows/release-candidate.yml)
+sono raccolte da `release-candidate`
 e nuovamente validate durante la [pubblicazione](../.github/workflows/release.yml).
 API, fuzz, coverage, fixture, trasferimenti, prestazioni e soak di due ore
 restano obbligatori per i byte finali secondo il perimetro approvato.

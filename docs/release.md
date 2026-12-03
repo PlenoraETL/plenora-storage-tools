@@ -27,14 +27,14 @@ anche le chiamate riusabili e impedisce che i job brevi dipendano dai manuali.
 
 ## CI locale
 
-`python scripts/ci_locale.py --piano --profilo pr` legge tutti i workflow e
+`scripts/ci_locale.py --piano --profilo pr` legge tutti i workflow e
 mostra anche i job esclusi dal profilo. Riusa `ci_plan.py` e il lettore limitato
 di `check_release_guard_coverage.py`, già impiegati da `ci_contract.py`;
 non aggiunge PyYAML o una seconda lista di gate. Matrici, chiamate riusabili,
 dipendenze e impostazioni originali sono conservate nel grafo. I filtri PR
 sono trattati come sovrainsieme, senza simulare un evento GitHub.
 
-`python scripts/ci_locale.py --esegui --profilo pr` scrive progressivamente
+`scripts/ci_locale.py --esegui --profilo pr` scrive progressivamente
 `target/ci-locale/<corsa>/ricevuta.json`: schema 2, SHA, checkout modificato,
 digest delle fonti e del piano, comando originale e argv effettivi, toolchain
 richiesta, ambiente dichiarato con override, servizi, dipendenze ed esiti.
@@ -79,7 +79,7 @@ prevista più avanti. I workflow CI e candidato eseguono i test per target;
 la campagna VM e il workflow reliability eseguono i trasferimenti.
 Il [resoconto 2.1.0](release-2.1.0.md) conserva le prove dei suoi artefatti finali.
 
-Dalla 2.0.1 la [campagna VM versionata](release-campaign.md) coordina download,
+Dalla 2.0.1 la `campagna VM versionata` coordina download,
 fixture, prove dei due target e raccolta dei report con checkpoint verificati.
 Il bundle richiede inoltre `disk-pressure/report.json`, prodotto dal job
 `disk-pressure` del candidato sui byte finali Linux.
@@ -100,7 +100,7 @@ Ogni target finale deve conservare `webdav-fixture.json`: trenta prove HTTP
 con otto scrittori, una sola creazione riuscita per chiave e dati preservati.
 Il gate finale verifica il report e ne registra il digest nella ricevuta.
 
-Per la serie 1.0 la ricevuta richiede anche il [bundle completo delle evidenze](release-evidence-bundle.md):
+Per la serie 1.0 la ricevuta richiede anche il `bundle completo delle evidenze`:
 API, parser fuzz, coverage, matrice Python con typing, trasferimenti, soak e
 confronto delle prestazioni. Lo stesso documento descrive la pubblicazione da
 bozza GitHub con prove degli asset scaricati su Linux e Windows.
@@ -203,7 +203,7 @@ la guardia continua a rifiutare caratteri di controllo e materiale privato.
    `qualify_cli.py` copre i tre provider; `qualify_commit_faults.py` esercita
    timeout e SIGTERM durante il completamento multipart nella fixture Linux.
 8. Riunire i due target sotto `dist/<version>/` e chiudere con
-   `python scripts/qualify_release.py dist/<version> --evidence <directory-log>`.
+   `scripts/qualify_release.py dist/<version> --evidence <directory-log>`.
    Il gate richiede `audit.json`, `deny.log` e i log Rust dei due target
    denominati `<target>-tests.log`. Nei target devono essere presenti
    `qualification.json`, `cli-regressions.json`, `extended-qualification.json`,

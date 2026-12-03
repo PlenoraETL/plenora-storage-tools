@@ -81,7 +81,7 @@ Eseguire poi le prove sui binari in `dist/` tramite `PLENORA_CLI_BIN`:
 Eseguire cargo-audit 0.22.2 e cargo-deny 0.20.2 sul lockfile definitivo.
 
 La chiusura avviene con
-`python scripts/qualify_release.py dist/0.1.0 --evidence <directory-log>`.
+`scripts/qualify_release.py dist/0.1.0 --evidence <directory-log>`.
 Lo script rifiuta un checkout modificato e richiede prove dei due target
 associate agli stessi binari e sorgenti. La pubblicazione è separata:
 la pipeline produce artefatti verificabili e non esegue upload a crates.io,

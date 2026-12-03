@@ -21,8 +21,7 @@ class ReleaseIdentityTests(unittest.TestCase):
 
     def test_optimized_python_cannot_disable_release_assertions(self):
         with tempfile.TemporaryDirectory() as temporary:
-            for script, extra in [('verify_release.py', []),
-                                  ('qualify_release.py', ['--evidence', temporary])]:
+            for script, extra in [('verify_release.py', [])]:
                 result = subprocess.run([sys.executable, '-O', str(ROOT / 'scripts' / script),
                                          temporary, *extra], capture_output=True, text=True)
                 self.assertNotEqual(result.returncode, 0)

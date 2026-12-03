@@ -157,7 +157,7 @@ publication was performed.
 | `python scripts/check_test_layout.py`, `check_comments.py`, `check_dependencies.py`, `check_docs.py`, `check_rust_docs.py` | PASS, including rustdoc with denied warnings and doctests |
 | `python scripts/code_size.py --check --output target/dependency-alignment/code-size.json` | PASS |
 | `python scripts/render_sbom.py <output>` and `--check`, repeated with `--qualification` | PASS for both inventories |
-| `cargo build --offline --locked -p plenora-storage-cli`; `python scripts/release_publication.py smoke-cli --binary target/debug/plenora-storage.exe` | PASS |
+| `cargo build --offline --locked -p plenora-storage-cli`; `scripts/release_publication.py smoke-cli --binary target/debug/plenora-storage.exe` | PASS |
 | `python scripts/audit_release_readiness.py` | PASS, local servers |
 | `python scripts/qualify_extended_faults.py`, repeated with `--spool-uploads --output target/dependency-alignment/spooled-regressions.json` | PASS, local fault checks |
 | `cargo clippy --offline --locked --manifest-path tools/api-inventory/Cargo.toml -- -D warnings` | PASS |

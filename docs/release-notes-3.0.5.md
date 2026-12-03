@@ -113,7 +113,7 @@ for the same commit. Preserve both run IDs. Rebuild the VM runner image from
 the current project Dockerfile: its maturin pin changed to 1.16.0. The campaign
 uses the canonical Actions artifacts, not binaries rebuilt by the VM runner.
 
-Follow [the release campaign](release-campaign.md) with a fresh 3.0.5 configuration
+Follow `the release campaign` with a fresh 3.0.5 configuration
 and output directory. Use the verified Linux CLI from the published **3.0.3**
 release as `baseline_binary`, recording its digest; 3.0.4 is an unpublished draft
 and is not the published baseline. Complete Windows and Linux fixture checks,

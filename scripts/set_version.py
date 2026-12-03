@@ -1,8 +1,7 @@
-"""Set a release version consistently; refresh the lockfile and generated inventory."""
+"""Set a release version consistently and refresh the lockfiles."""
 import argparse
 import re
 import subprocess
-import sys
 
 from versioning import ROOT, parse_version, workspace_version
 
@@ -35,7 +34,6 @@ def main():
     subprocess.run(['cargo', 'metadata', '--manifest-path', 'fuzz/Cargo.toml', '--offline',
                     '--format-version', '1'],
                    cwd=ROOT, stdout=subprocess.DEVNULL, check=True)
-    subprocess.run([sys.executable, str(ROOT / 'scripts/render_state.py')], cwd=ROOT, check=True)
 
 
 if __name__ == '__main__':

@@ -16,9 +16,9 @@ class PythonVersionTests(unittest.TestCase):
         files = ['.python-version', 'crates/plenora-storage-py/pyproject.toml',
                  'crates/plenora-storage-py/Cargo.toml', 'scripts/package_files.json',
                  'scripts/package_generated.py', 'scripts/check_packages.py',
-                 'scripts/release_evidence.py', 'scripts/install_python.sh',
+                 'scripts/install_python.sh',
                  'Dockerfile', 'fuzz/Dockerfile', 'docker/extended/Dockerfile',
-                 'docker/minio/Dockerfile', 'scripts/python_historical_evidence.json',
+                 'docker/minio/Dockerfile',
                  'README.md', 'CHANGELOG.md']
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -33,10 +33,9 @@ class PythonVersionTests(unittest.TestCase):
                 (files[1], '>=3.14', '>=3.13'),
                 (files[2], 'abi3-py314', 'abi3-py313'),
                 (files[3], 'cp314', 'cp313'),
-                ('scripts/release_evidence.py', "('3.14',)", "('3.13',)"),
                 ('.github/workflows/ci.yml', "python: ['3.14']", "python: ['3.13']"),
                 ('.github/workflows/release.yml', 'python-version-file: .python-version', "python-version: '3.13'"),
-                ('docs/release-2.0.0.md', '3.10', '3.09'),
+                ('docs/reliability.md', 'CPython 3.14', 'CPython 3.12'),
             ]:
                 with self.subTest(name=name):
                     path = root / name

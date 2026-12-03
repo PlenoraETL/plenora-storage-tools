@@ -13,14 +13,10 @@ from unittest.mock import patch
 import uuid
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from campaign_state import Campaign
 from check_performance import UNRELIABLE, compare
 from fixture_connections import BUFFERED, PROVIDERS
 from performance_order import SCHEME, paired_order, validate_pairing
 import qualify_transfers
-import release_campaign
-import release_evidence
-import run_vm_campaign
 
 ROOT = Path(__file__).resolve().parents[2]
 POLICY = json.loads((ROOT / 'scripts/performance-policy.json').read_text())
@@ -208,13 +204,6 @@ class PairedOrderTests(unittest.TestCase):
             compare(baseline, {k: v for k, v in candidate.items() if k != 'paired_measurement'},
                     BINARIES['candidate'], POLICY)
 
-    def test_transfer_gate_rejects_diagnostic_pairing(self):
-        baseline, candidate = measured(alternated(ROUNDS), ROUNDS, linear(0.0))
-        pair(baseline, candidate)
-        with self.assertRaises(ValueError):
-            release_evidence.validate_transfers(candidate, BINARIES['candidate'], size=1024**2,
-                                                workers=WORKERS, rounds=1)
-
 
 class WarmupTests(unittest.TestCase):
     def campaign(self, drift=0, regression=0):
@@ -356,37 +345,6 @@ class ProducerTests(unittest.TestCase):
         with patch.object(sys, 'argv', argv), patch.object(qualify_transfers.sys, 'platform', 'linux'), \
                 self.assertRaises(SystemExit):
             qualify_transfers.main()
-
-
-class RetryTests(unittest.TestCase):
-    def test_a_retry_of_a_passed_phase_is_refused_not_ignored(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            campaign = Campaign(Path(temporary), {'subject': 'same'})
-            campaign.phase('transfers-workers4', lambda path: (path / 'report.json').write_text('passed'))
-            with self.assertRaises(ValueError):
-                campaign.validate_retries(['transfers-workers4'], run_vm_campaign.PHASES)
-            with self.assertRaises(ValueError):
-                campaign.phase('transfers-workers4', lambda path: self.fail('remeasured'), retry=True, reason='again')
-            with self.assertRaises(ValueError):
-                campaign.validate_retries(['performance-baseline'], run_vm_campaign.PHASES)
-
-            def failure(path):
-                (path / 'report.json').write_text('failed')
-                raise RuntimeError('budget')
-            with self.assertRaises(RuntimeError):
-                campaign.phase('transfers-workers16', failure)
-            campaign.validate_retries(['transfers-workers16'], run_vm_campaign.PHASES)
-            result = campaign.phase('transfers-workers16', lambda path: (path / 'report.json').write_text('ok'),
-                                    retry=True, reason='compare again')
-            self.assertEqual(result.name, '2')
-
-    def test_phases_follow_the_version(self):
-        self.assertIn('transfers-workers4', run_vm_campaign.PHASES)
-        self.assertNotIn('performance-baseline', run_vm_campaign.PHASES)
-        self.assertNotIn('performance-ab', run_vm_campaign.PHASES)
-        self.assertNotIn('performance-compare', run_vm_campaign.PHASES)
-        self.assertNotIn('spooled-large', run_vm_campaign.phases_for('2.0.1'))
-        self.assertIn('spooled-large', run_vm_campaign.phases_for('3.0.0'))
 
 
 class FixtureDefinitionTests(unittest.TestCase):

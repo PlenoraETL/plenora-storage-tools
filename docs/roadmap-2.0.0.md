@@ -90,8 +90,8 @@ payload, endpoint, segreto o eccezione dei callback compare negli errori pubblic
 Non basta ridurre il numero di righe spostando codice senza chiarirne i confini.
 
 Gate: [CI](../.github/workflows/ci.yml),
-[compatibilità API](../.github/workflows/api-compatibility.yml) e qualifica
-degli artefatti tramite [release-candidate](../.github/workflows/release-candidate.yml).
+`compatibilità API` e qualifica
+degli artefatti tramite `release-candidate`.
 
 ## A2 — Documentazione Rust e disciplina dei lint
 
@@ -158,7 +158,7 @@ di build né la presenza di ogni dipendenza del lockfile in ogni eseguibile.
 
 Completamento: aggiornamenti verificati con audit e consumer degli archivi;
 report conservati nel bundle, associati agli artefatti precisi e controllati
-da [release-candidate](../.github/workflows/release-candidate.yml) e
+da `release-candidate` e
 [release](../.github/workflows/release.yml). Il gate deve rifiutare report
 obbligatori mancanti, riferiti a digest differenti o alterati. Uno scanner non
 eseguito non produce un PASS. Conservare la riproducibilità degli inventari

@@ -1,14 +1,14 @@
 """Check the single Python runtime policy and its release projections."""
 import argparse
 import ast
-from canonical_digest import canonical_digest
-import strict_json
 import re
 import sys
 import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+HISTORICAL = ('release-notes-', 'release-2.', 'release-readiness', 'release-audit', 'roadmap-', 'progress-',
+              'migration-', 'dependency-update-', 'quality-alignment', 'database-reference-review')
 
 
 def check(root=ROOT, runtime=False):
@@ -38,11 +38,6 @@ def check(root=ROOT, runtime=False):
             errors.append(name + ': wheel ABI differs')
         if any(v != version for v in re.findall(r'evidence/gates/sdk/[^/]+/(3\.\d+)/', text)):
             errors.append(name + ': SDK evidence runtime differs')
-    tree = ast.parse((root / 'scripts/release_evidence.py').read_text())
-    versions = next(ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.Assign)
-                    and any(isinstance(t, ast.Name) and t.id == 'PYTHONS' for t in n.targets))
-    if versions != (version,):
-        errors.append('release evidence: Python versions differ')
     installer = (root / 'scripts/install_python.sh').read_text()
     if not re.search(r'^release=' + re.escape(version) + r'\.\d+$', installer, re.M):
         errors.append('container installer: Python version differs')
@@ -53,19 +48,17 @@ def check(root=ROOT, runtime=False):
         text = (root / name).read_text()
         if 'scripts/install_python.sh' not in text or '.python-version' not in text:
             errors.append(name + ': missing Python installer or policy')
-    history = strict_json.loads((root / 'scripts/python_historical_evidence.json').read_text(encoding='utf-8'))
     old = re.compile(r'(?:Python|CPython)\s*(?:>=\s*)?3\.(?:10|11|12|13)\b|cp31[0-3]-abi3|abi3-py31[0-3]')
-    paths = [root / 'README.md', root / 'CHANGELOG.md', *root.glob('docs/**/*.md'),
+    # Current documents only: release notes, roadmaps and past reports keep their history.
+    paths = [root / 'README.md', *root.glob('docs/**/*.md'),
              *root.glob('crates/plenora-storage-*/README.md'), *root.glob('scripts/*.py')]
     for path in paths:
         name = path.relative_to(root).as_posix()
-        if name in history and 'sha256' in history[name]:
-            if canonical_digest(path) != history[name]['sha256']:
-                errors.append(name + ': historical evidence changed')
+        if path.name.startswith(HISTORICAL):
             continue
-        found = [line for line in path.read_text(encoding='utf-8').splitlines() if old.search(line)]
-        if found != history.get(name, {}).get('lines', []):
-            errors.append(name + ': obsolete Python policy reference')
+        for line in path.read_text(encoding='utf-8').splitlines():
+            if old.search(line):
+                errors.append(name + ': obsolete Python policy reference: ' + line.strip()[:80])
     if runtime and '.'.join(map(str, sys.version_info[:2])) != version:
         errors.append('runtime: interpreter differs from .python-version')
     return errors

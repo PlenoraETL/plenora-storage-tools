@@ -1,6 +1,6 @@
 # Prove di affidabilità della serie 1.0
 
-Il workflow [storage-reliability](../.github/workflows/reliability.yml) esegue
+Il workflow `storage-reliability` esegue
 prove su fixture isolate. I report identificano il binario tramite SHA-256;
 non qualificano account cloud reali e non costituiscono una ricevuta di release.
 
@@ -101,7 +101,7 @@ di margine rispetto alla baseline, arrotondando verso il basso. Il denominatore
 è cambiato: queste soglie sostituiscono quelle che includevano il codice dei test,
 senza presentare il cambiamento della percentuale come una regressione funzionale.
 
-`coverage.sh`, eseguito dalla [CI automatica e manuale](../.github/workflows/coverage.yml)
+`coverage.sh`, eseguito dalla `CI automatica e manuale`
 e dal workflow di affidabilità con `coverage=true`, impone le soglie correnti
 e rifiuta crate mancanti o non ancora censiti nella policy. Il
 report conserva commit, stato del checkout e digest del report LLVM originale.
@@ -116,7 +116,7 @@ rami. Confronta i file misurati con i byte nell'archivio wheel e rifiuta moduli
 mancanti, test omessi o suite vuote. I report legano la misura al digest della
 wheel; non misurano il codice Rust o le compatibilità remote.
 
-La prima misura Windows/Python 3.11 dopo l'estensione a 25 test raggiunge
+La prima misura Windows (interprete 3.11 dell'epoca, oggi CPython 3.14) dopo l'estensione a 25 test raggiunge
 199/199 righe e 36/36 rami del wrapper: include un ciclo asincrono completo,
 cancellazioni ripetute e redazione degli errori nativi non strutturati. Le
 soglie per modulo in `scripts/coverage-policy.json` sono 98% righe e 95% rami;
@@ -139,7 +139,7 @@ sotto e dalle prove di durata.
 
 ## Fuzzing dei parser XML, FTP e SMB
 
-Il workflow [parser-fuzz](../.github/workflows/parser-fuzz.yml), richiamato dalla CI automatica
+Il workflow `parser-fuzz`, richiamato dalla CI automatica
 e da release-candidate, compila i parser effettivi di S3, Azure, WebDAV e FTP/FTPS con
 cargo-fuzz 0.13.2, libFuzzer 0.4.13 e AddressSanitizer. La toolchain nightly è
 fissata al 20 settembre 2026; non modifica la toolchain del prodotto.
@@ -166,7 +166,7 @@ docker run --rm --network none -v "$PWD:/workspace" -v storage-fuzz-registry:/us
 La CI automatica e il candidato eseguono replay e budget di lavoro con
 `seconds=0`. L'avvio diretto di `parser-fuzz.yml` usa per default 300 secondi
 per parser (40 minuti di esplorazione per otto target, oltre alla build).
-Il workflow [scheduled](../.github/workflows/scheduled.yml) esegue ogni lunedi
+Il workflow `scheduled` esegue ogni lunedi
 solo l'audit delle dipendenze; la campagna da 300 secondi richiede il suo avvio
 manuale. Un advisory o un crate ritirato dopo l'ultimo push continua quindi a
 essere cercato entro una settimana. Ogni input ha

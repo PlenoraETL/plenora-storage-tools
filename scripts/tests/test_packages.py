@@ -497,25 +497,6 @@ class BuildOutputTests(GitSnapshotTestCase):
         with self.assertRaisesRegex(ValueError, 'unknown distribution'):
             gate.distribution_policy('plenora-storage-1.2.3-aarch64-unknown-linux-gnu.tar.gz')
 
-    def test_built_crates_recurse_without_digest_and_keep_inventory(self):
-        policy = gate.registry()
-        for name, rule in policy['member_rules']['qualification'].items():
-            if not name.endswith('.crate'):
-                continue
-            concrete = name.replace('{version}', '1.2.3')
-            crate = name.rsplit('/', 1)[-1].removesuffix('-{version}.crate')
-            prefix = crate + '-1.2.3/'
-            files = [(prefix + item, source_fixture('crates/' + crate, item)) for item in policy['crates'][crate]]
-            gate.scan(archive(files), concrete, rule=rule)
-            for payload in (b'first build', b'second build'):
-                with self.assertRaises(ValueError):
-                    gate.scan(archive([(files[0][0], payload)] + files[1:]), concrete, rule=rule)
-            for bad in (files[:-1], files + [(prefix + 'extra', b'safe')],
-                        [(files[0][0], rsa_key())] + files[1:]):
-                with self.assertRaises(ValueError):
-                    gate.scan(archive(bad), concrete, rule=rule)
-            with self.assertRaisesRegex(ValueError, 'undeclared container'):
-                gate.scan(archive(files), concrete, rule={})
 
     def test_source_digests_match_git_and_reject_changed_policy(self):
         gate.check_source_digests()
@@ -573,22 +554,6 @@ class BuildOutputTests(GitSnapshotTestCase):
             path.write_bytes(archive([('plenora-storage-1.2.3/readme', b'safe')]))
             with self.assertRaisesRegex(ValueError, 'undeclared standalone'):
                 gate.verify_distribution(path, member='unknown/' + path.name)
-
-    def test_generated_container_role_target_abi_and_format_are_binding(self):
-        policy = gate.registry()
-        name = 'x86_64-pc-windows-msvc/plenora_storage-1.2.3-cp314-abi3-win_amd64.whl'
-        rule = policy['member_rules']['qualification'][name.replace('1.2.3', '{python_version}')]
-        for field, value in (('role', 'source'), ('target', 'x86_64-unknown-linux-gnu'), ('abi', 'cp311-cp311')):
-            bad = dict(rule, build={field: value})
-            with self.subTest(field=field), self.assertRaisesRegex(ValueError, 'build roles are forbidden'):
-                gate.scan(b'', name, rule=bad)
-        for name in ('plenora-storage-1.2.3-x86_64-pc-windows-msvc.tar.gz',
-                     'plenora-storage-1.2.3-x86_64-unknown-linux-gnu.zip'):
-            with self.assertRaisesRegex(ValueError, 'archive format'):
-                gate.distribution_policy(name)
-        with self.assertRaisesRegex(ValueError, 'container format mismatch'):
-            gate.scan_distribution(archive([('safe', b'safe')]),
-                                   'plenora_storage-1.2.3-cp314-abi3-win_amd64.whl')
 
 
     def test_three_policy_role_bypasses_are_rejected(self):

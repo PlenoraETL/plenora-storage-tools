@@ -10,7 +10,6 @@ import unittest
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
-from campaign_state import Campaign, logged
 from qualification_watchdog import positive_seconds
 
 
@@ -154,43 +153,9 @@ q.entrypoint(q.main)
                 self.assertEqual({row['round'] for row in report['results']}, set(range(48)))
                 self.assertEqual(len(report['paired_measurement']['order']), 48)
 
-    def test_parent_timeout_records_failure_and_stderr(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            campaign = Campaign(Path(temporary), {'test': True})
-            log = Path(temporary) / 'performance-ab/1/command.log'
-            with timeout_after_output(log, lambda text: 'stderr marker' in text), self.assertRaisesRegex(RuntimeError, 'watchdog'):
-                campaign.phase('performance-ab', lambda folder: logged(
-                    [sys.executable, '-u', '-c',
-                     "import sys,time; print('stderr marker', file=sys.stderr); __import__('threading').Event().wait()"],
-                    folder, timeout=.5))
-            folder = Path(temporary) / 'performance-ab/1'
-            state = json.loads((folder / 'command.log.status.json').read_text())
-            self.assertEqual(state['status'], 'TIMEOUT')
-            self.assertNotEqual(state['returncode'], 0)
-            self.assertIn('stderr marker', (folder / 'command.log').read_text())
-            self.assertEqual(campaign.state['phases']['performance-ab'][0]['status'], 'FAIL')
-
-    def test_parent_records_abrupt_child_exit(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            folder = Path(temporary)
-            with self.assertRaises(RuntimeError):
-                logged([sys.executable, '-c', 'import os; os._exit(7)'], folder)
-            state = json.loads((folder / 'command.log.status.json').read_text())
-            self.assertEqual((state['status'], state['returncode']), ('FAIL', 7))
 
     def test_timeouts_are_finite_positive(self):
         for value in ('nan', 'inf', '-inf', '0', '-1'):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 positive_seconds(value)
 
-    @unittest.skipUnless(sys.platform == 'linux', 'Linux process tree and separate sessions')
-    def test_parent_timeout_kills_separate_session_descendant(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            folder = Path(temporary)
-            code = "import subprocess,sys,time; p=subprocess.Popen([sys.executable,'-c','import threading; threading.Event().wait()'], start_new_session=True); print(p.pid,flush=True); __import__('threading').Event().wait()"
-            with timeout_after_output(folder / 'command.log', lambda text: text.strip().isdigit(), requested_timeout=1), self.assertRaises(RuntimeError):
-                logged([sys.executable, '-u', '-c', code], folder, timeout=1)
-            pid = int((folder / 'command.log').read_text().splitlines()[0])
-            stat = Path(f'/proc/{pid}/stat')
-            if stat.exists():
-                self.assertEqual(stat.read_text().rsplit(')', 1)[1].split()[0], 'Z')

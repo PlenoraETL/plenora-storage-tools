@@ -93,7 +93,7 @@ def main():
     if exceptions and not failures:
         failures.extend(check_range_motivations(manifest_text, exceptions, deviation['id']))
     manifests = [ROOT / 'Cargo.toml', *sorted((ROOT / 'crates').glob('*/Cargo.toml')),
-                 ROOT / 'fuzz/Cargo.toml', ROOT / 'tools/api-inventory/Cargo.toml']
+                 ROOT / 'fuzz/Cargo.toml']
     for path in manifests:
         failures.extend(f'{path.relative_to(ROOT)}: {error}' for error in check_manifest(
             tomllib.loads(path.read_text()), workspace=path == ROOT / 'Cargo.toml', exceptions=exceptions))

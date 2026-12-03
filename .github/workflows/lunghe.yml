@@ -1,0 +1,143 @@
+name: Campagne lunghe
+concurrency:
+  group: lunghe-${{ github.ref }}
+  cancel-in-progress: false
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash --noprofile --norc -euo pipefail {0}
+env:
+  CARGO_TERM_COLOR: always
+jobs:
+  transfers:
+    name: trasferimenti grandi su tutte le fixture
+    if: ${{ inputs.transfers }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      PAYLOAD_BYTES: ${{ inputs.payload_bytes }}
+      WORKERS: ${{ inputs.workers }}
+      ROUNDS: ${{ inputs.rounds }}
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+      with:
+        python-version-file: .python-version
+    - run: docker compose build storage-rust
+    - run: bash scripts/prepare-fixtures.sh
+    - run: bash scripts/prepare-extended-fixtures.sh
+    - name: Misura dei trasferimenti contro fixture dedicate
+      run: |
+        docker compose -f docker-compose.yml -f compose.extended.yml run --rm --no-deps \
+          -e PAYLOAD_BYTES -e WORKERS -e ROUNDS storage-rust bash -c '
+            set -euo pipefail
+            cargo build --release --locked -p plenora-storage-cli
+            python3 scripts/fuzz_cli_inputs.py --output .fixtures/evidence/fuzz-cli.json
+            python3 scripts/check_disk_space.py --bytes "$PAYLOAD_BYTES" --workers "$WORKERS" \
+              --output .fixtures/evidence/disk-space.json
+            python3 scripts/qualify_transfers.py --bytes "$PAYLOAD_BYTES" --workers "$WORKERS" --rounds "$ROUNDS" \
+              --output .fixtures/evidence/large-transfers.json
+            python3 scripts/check_disk_space.py --spool-uploads --bytes "$PAYLOAD_BYTES" --workers "$WORKERS" \
+              --output .fixtures/evidence/spooled-disk-space.json
+            python3 scripts/qualify_transfers.py --spool-uploads --bytes "$PAYLOAD_BYTES" --workers "$WORKERS" --rounds "$ROUNDS" \
+              --output .fixtures/evidence/spooled-transfers.json
+          '
+    - if: always()
+      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      with:
+        name: transfer-evidence
+        path: |
+          .fixtures/evidence/
+          .fixtures/certificate-generation.log
+          .fixtures/extended/certificate-generation.log
+        include-hidden-files: true
+    - if: always()
+      run: docker compose -f docker-compose.yml -f compose.extended.yml down
+  disk-pressure:
+    name: pressione disco isolata sul backend S3
+    if: ${{ inputs.disk_pressure }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+      with:
+        python-version-file: .python-version
+    - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # 1.98.1
+      with:
+        toolchain: '1.98.1'
+    - run: cargo build --release --locked -p plenora-storage-cli
+    - run: docker compose build minio
+    - name: Candidato sotto pressione disco del backend
+      run: python3 scripts/qualify_s3_disk_pressure.py --binary target/release/plenora-storage --output target/disk-pressure/report.json
+    - if: always()
+      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      with:
+        name: disk-pressure
+        path: target/disk-pressure/
+        if-no-files-found: error
+  parser-fuzz:
+    name: esplorazione fuzz dei parser per ${{ inputs.fuzz_seconds }} secondi
+    if: ${{ inputs.fuzz }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      FUZZ_SECONDS: ${{ inputs.fuzz_seconds }}
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+      with:
+        python-version-file: .python-version
+    - name: Secondi interi
+      run: |
+        case "$FUZZ_SECONDS" in
+          ''|*[!0-9]*) echo "fuzz_seconds deve essere un intero" >&2; exit 1 ;;
+        esac
+    - run: docker build -t storage-parser-fuzz -f fuzz/Dockerfile .
+    - run: docker run --rm -v "$PWD:/workspace" -v storage-fuzz-registry:/usr/local/cargo/registry storage-parser-fuzz cargo +nightly-2026-09-20 fetch --manifest-path fuzz/Cargo.toml --locked
+    - run: docker run --rm --network none -e FUZZ_SECONDS -v "$PWD:/workspace" -v storage-fuzz-registry:/usr/local/cargo/registry storage-parser-fuzz python3 scripts/fuzz_parsers.py --seconds "$FUZZ_SECONDS"
+    - if: always()
+      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      with:
+        name: parser-fuzz-evidence
+        path: target/parser-fuzz/
+        if-no-files-found: error
+'on':
+  workflow_dispatch:
+    inputs:
+      transfers:
+        description: Esegue la campagna dei trasferimenti grandi
+        type: boolean
+        default: true
+      payload_bytes:
+        description: Byte per operazione (1 GiB)
+        type: string
+        default: '1073741824'
+      workers:
+        description: Operazioni concorrenti per provider
+        type: choice
+        options: ['1', '4', '16']
+        default: '1'
+      rounds:
+        description: Giri completi sui nove provider
+        type: string
+        default: '1'
+      disk_pressure:
+        description: Esegue la prova di pressione disco
+        type: boolean
+        default: false
+      fuzz:
+        description: Esegue l'esplorazione fuzz dei parser
+        type: boolean
+        default: false
+      fuzz_seconds:
+        description: Secondi di esplorazione per parser
+        type: string
+        default: '300'

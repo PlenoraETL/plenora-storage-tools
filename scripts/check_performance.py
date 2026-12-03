@@ -1,6 +1,6 @@
 """Compare complete fixture transfer campaigns from the same measured environment."""
 import argparse
-from collections import defaultdict
+from collections import Counter, defaultdict
 import hashlib
 import json
 import strict_json
@@ -15,9 +15,46 @@ ROOT = Path(__file__).resolve().parents[1]
 UNRELIABLE_EXIT = 3
 
 
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def validate_transfers(report, binary, *, size, workers, rounds, spool_uploads=False, paired_allowed=False):
+    """A complete transfer campaign of the given binary, size and concurrency, within the memory policy."""
+    require(report.get('spool_uploads', False) is spool_uploads, 'transfer upload strategy differs')
+    require(paired_allowed or 'paired_measurement' not in report, 'transfer report declares an unexpected pairing')
+    require(report['status'] == 'PASS' and report['binary_sha256'] == binary,
+            'transfer evidence failed or describes another binary')
+    require(report['platform'] == 'linux' and report['payload_bytes'] == size
+            and report['workers'] == workers and report['rounds'] >= rounds,
+            'transfer campaign does not meet the required size/concurrency')
+    require(0 < report['rss_limit_bytes'] <= 256 * 1024**2, 'transfer memory policy was weakened')
+    expected = Counter({(p, r): workers for p in PROVIDERS for r in range(report['rounds'])})
+    actual = Counter((row['provider'], row['round']) for row in report['results'])
+    require(actual == expected, 'transfer campaign omitted or duplicated provider rounds')
+    for row in report['results']:
+        bounded = not spool_uploads and row['provider'] in BUFFERED and size > 64 * 1024**2
+        mode = ('documented_limit_preserves_destination' if bounded else
+                'buffered_roundtrip' if row['provider'] in BUFFERED else 'streaming_roundtrip')
+        if spool_uploads and row['provider'] in BUFFERED:
+            mode = 'private_file_roundtrip'
+        require(row['status'] == 'PASS' and row['payload_bytes'] == size and row['mode'] == mode,
+                'transfer outcome differs from the declared provider guarantee')
+        operations = Counter(m['operation'] for m in row['measurements'])
+        minimum = {'test': 1, 'put': 2 if bounded else 1, 'get': 1, 'delete': 2}
+        if not bounded:
+            minimum.update(stat=1, copy=1)
+        if row['provider'] == 's3' and size > 64 * 1024**2:
+            minimum.update(put=2, stat=2)
+        require(all(operations[k] >= v for k, v in minimum.items()), 'transfer measurements are incomplete')
+        for measure in row['measurements']:
+            require(measure['status'] == 'PASS'
+                    and 0 < measure['peak_rss_bytes'] <= report['rss_limit_bytes']
+                    and measure['elapsed_seconds'] > 0, 'invalid transfer measurement')
+
+
 def compare(baseline, candidate, binary, policy):
-    # Import here: release_evidence also uses this comparator when sealing.
-    from release_evidence import require, validate_transfers
     for report in (baseline, candidate):
         require(str(UUID(report['campaign_id'])) == report['campaign_id'], 'invalid performance campaign identity')
         validate_transfers(report, report['binary_sha256'], size=1024**2, workers=4,

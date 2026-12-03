@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-profile=$(python3 scripts/campaign_shell.py fixture_file)
+profile=$(python3 scripts/campaign_model.py fixture_file)
 eval "$profile"
 mkdir -p .fixtures/minio
 trap 'status=$?; if [ -f .fixtures/certificate-generation.log ]; then tail -n 30 .fixtures/certificate-generation.log >&2; fi; exit "$status"' ERR

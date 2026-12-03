@@ -264,7 +264,7 @@ class FixtureReadinessTests(unittest.TestCase):
         for dockerfile in ('minio', 'extended'):
             self.assertIn('COPY fixture_readiness.py /fixture_readiness.py',
                           (ROOT / f'docker/{dockerfile}/Dockerfile').read_text())
-        for workflow in ('ci.yml', 'coverage.yml'):
+        for workflow in ('notturno.yml',):
             self.assertIn('-p test_fixture_startup.py -v', (ROOT / '.github/workflows' / workflow).read_text())
 
 
