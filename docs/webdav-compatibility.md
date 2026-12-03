@@ -51,11 +51,10 @@ del contenuto. Anche il successivo prototipo con serializzazione WSGI ha
 superato tutti i round da Windows. Sono campagne distinte dalla riproduzione
 iniziale sopra.
 
-Il controllo è eseguito da `scripts/verify.sh` nei workflow CI e release-candidate,
-e da `scripts/qualify_target.py` sulla fixture usata per ciascun target finale.
-`qualify_release.py` richiede entrambi i report `webdav-fixture.json`, con commit
-pulito e tutti i round completi. Il manifest dichiara il numero di worker in
-`qualification_scope.fixture_configuration`; la ricevuta conserva i digest.
+Il controllo è eseguito da `scripts/verify.sh` nella suite Docker (controlli
+settimanali e rilascio) e da `scripts/qualify_target.py` sul candidato Linux.
+Il manifest dichiara il numero di worker in
+`qualification_scope.fixture_configuration`.
 
 Nel laboratorio Windows `PLENORA_WEBDAV_PORT` può selezionare la porta di
 un'istanza separata senza riavviare una campagna già attiva. Le altre identità

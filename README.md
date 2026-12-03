@@ -173,4 +173,4 @@ verdi sul commit del tag. Procedura e limiti sono in [docs/release.md](docs/rele
 
 Piattaforme supportate: Linux e Windows. Gli altri sistemi sono rifiutati in
 compilazione. Le prove lunghe si avviano manualmente: vedere
-[CI e qualifica](docs/release.md#prove-su-richiesta).
+[CI e qualifica](docs/release.md#workflow).

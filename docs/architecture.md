@@ -13,7 +13,7 @@ plenora-storage-engine -> provider selezionati dalle feature Cargo
 plenora-storage-core <- Runtime Binding del consumer
 ```
 
-Il catalogo aggiornato dei provider e dei contratti è generato in `STATO.md`.
+Il catalogo dei provider e delle operazioni è esposto dalla CLI con `capabilities`.
 I trasferimenti su file di CLI e Python condividono staging e pubblicazione.
 
 ## Responsabilità dei moduli

@@ -2,8 +2,8 @@
 
 Questa baseline descrive il comportamento del codice della serie alfa, non
 attesta il completamento di M1 o la compatibilità di una release stabile.
-L'inventario di provider, operazioni e contratti resta quello generato in
-`STATO.md`. Le garanzie dei provider e i limiti di trasferimento
+L'inventario di provider, operazioni e contratti è quello esposto dalla CLI
+con `capabilities`. Le garanzie dei provider e i limiti di trasferimento
 restano vincolati alle prove descritte in [release.md](release.md).
 
 ## Superfici e responsabilità

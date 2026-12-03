@@ -38,10 +38,10 @@ modalità non provati non rientrano nella compatibilità dichiarata.
 
 ## Evidenze e distribuzione
 
-`release-manifest.json` e `release-qualification.json` riportano
-`qualification_scope`: fixture previste per provider e servizi cloud reali con
-stato `not_qualified`. Il gate di verifica rifiuta un perimetro differente;
-i test negativi sono eseguiti nel job `product-quality`. Questo documento è
+`release-manifest.json` riporta `qualification_scope`: fixture previste per
+provider e servizi cloud reali con stato `not_qualified`. `verify_release.py`
+rifiuta un perimetro differente; i test negativi sono nella suite di
+`scripts/tests`. Questo documento è
 incluso anche negli archivi CLI distribuiti.
 
 Restano obbligatori build e test dei due target, matrice dei nove provider sulle

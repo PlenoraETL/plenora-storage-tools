@@ -163,20 +163,9 @@ docker run --rm --network none -v "$PWD:/workspace" -v storage-fuzz-registry:/us
   storage-parser-fuzz python3 scripts/fuzz_parsers.py --seconds 300 --output target/parser-fuzz-manual
 ```
 
-La CI automatica e il candidato eseguono replay e budget di lavoro con
-`seconds=0`. L'avvio diretto di `parser-fuzz.yml` usa per default 300 secondi
-per parser (40 minuti di esplorazione per otto target, oltre alla build).
-Il workflow `scheduled` esegue ogni lunedi
-solo l'audit delle dipendenze; la campagna da 300 secondi richiede il suo avvio
-manuale. Un advisory o un crate ritirato dopo l'ultimo push continua quindi a
-essere cercato entro una settimana. Ogni input ha
-limite di 64 KiB, timeout di 10 secondi e budget RSS del processo di 1 GiB.
-FTP esercita anche il limite applicativo di 32 KiB per riga. La campagna non
-qualifica i limiti delle risposte HTTP complete (8/32 MiB), i server reali o
-tutte le combinazioni di input: copre parsing, nomi, metadata e casi malformati.
-Gli oracoli controllano inoltre chiavi ed ETag accettati e categorie degli errori
-S3/Azure. Un errore di parsing previsto non è un crash. I tre parser XML
-rifiutano una radice estranea al protocollo: non la interpretano come elenco vuoto.
+I controlli settimanali (`notturno.yml`) eseguono replay e budget di lavoro con
+`seconds=0`; l'esplorazione a tempo si avvia da `lunghe.yml` (300 secondi per
+parser per default, 40 minuti per otto target oltre alla build).
 
 I seed sintetici sono versionati in `fuzz/seeds`; il report conserva seed,
 toolchain, commit/stato sporco, hash del lockfile e dei binari, esecuzioni e archi

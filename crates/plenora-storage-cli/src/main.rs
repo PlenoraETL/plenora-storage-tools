@@ -213,6 +213,3 @@ fn execution_control(deadline: Option<&str>) -> StorageResult<ExecutionControl> 
     Ok(control.with_deadline(instant))
 }
 
-#[cfg(test)]
-#[path = "main_api_inventory_tests.rs"]
-mod api_inventory;

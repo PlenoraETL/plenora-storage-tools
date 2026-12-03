@@ -147,11 +147,11 @@ i crate Rust distribuiti, il binario e il binding runtime contenuto nel core; no
 branch o un percorso di sorgenti. Lo script compila solo gli archivi estratti
 per la verifica del consumer ed esegue la suite runtime dal core distribuito.
 
-Il manifest dichiara l'adozione contrattuale; la distinta
-`release-qualification.json` attesta il superamento dei gate operativi per
-Linux e Windows sullo stesso commit. `scripts/qualify_release.py` rifiuta
-checkout modificati, digest discordanti, provider mancanti, test falliti o
-saltati nel gate Linux e audit delle dipendenze con segnalazioni.
+Il manifest dichiara l'adozione contrattuale; il superamento dei gate operativi
+per Linux e Windows sullo stesso commit è il workflow di rilascio dal tag, che
+pubblica solo a CI e controlli settimanali verdi e con entrambi i target
+costruiti e qualificati (`qualify_target.py`, `qualify_windows_candidate.py`,
+`verify_release.py`).
 
 Le prove di guasto coprono commit S3 ritardato e risposta persa, sia con
 deadline sia con SIGTERM, e commit SFTP interrotto prima/dopo pubblicazione.
