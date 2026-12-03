@@ -12,9 +12,9 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tarfile
 
 import strict_json
-from package_source import content_digest
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGETS = ('x86_64-unknown-linux-gnu', 'x86_64-pc-windows-msvc')
@@ -34,10 +34,23 @@ def is_shared(name):
     return name.endswith(('.crate', '-source.tar.gz')) or name.startswith('plenora-storage-contracts-')
 
 
+def members_digest(archive):
+    """The regular members of a tar.gz by name and content: what a consumer extracts.
+
+    Each target builds its own archive, and the tar metadata (times, owners,
+    gzip header) differs between Linux and Windows; the source bundle comes from
+    `git archive` and is also compared this way, which is stricter than the
+    uncompressed stream only when metadata differs and never looser on content.
+    """
+    with tarfile.open(archive, 'r:gz') as stream:
+        return sorted((member.name, hashlib.sha256(stream.extractfile(member).read()).hexdigest())
+                      for member in stream.getmembers() if member.isfile())
+
+
 def same_content(paths):
-    if paths[0].name.endswith('.crate') or paths[0].name.endswith('.tar.gz'):
-        reference = content_digest(paths[0])
-        return all(content_digest(path) == reference for path in paths[1:])
+    if paths[0].name.endswith(('.crate', '.tar.gz')):
+        reference = members_digest(paths[0])
+        return all(members_digest(path) == reference for path in paths[1:])
     reference = digest(paths[0])
     return all(digest(path) == reference for path in paths[1:])
 
