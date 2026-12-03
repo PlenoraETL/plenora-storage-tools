@@ -8,7 +8,7 @@ import sys
 from versioning import parse_version
 from package_cli import verify_archive
 from package_source import content_digest
-from check_packages import verify_distribution
+from check_packages import classify_member, verify_distribution
 from qualify_local_faults import validate_report as validate_local_faults
 from release_scope import validate_scope
 
@@ -59,7 +59,11 @@ def main():
             sums[name] = actual
         assert set(sums) == {'release-manifest.json'} | {item['name'] for item in manifest['artifacts']}
         for item in manifest['artifacts']:
-            verify_distribution(folder / item['name'], member=manifest['target'] + '/' + item['name'])
+            path = folder / item['name']
+            if path.name.endswith(('.crate', '.whl', '.tar.gz', '.zip')):
+                verify_distribution(path)  # exact inventory and content of the archive
+            else:
+                classify_member(path.read_bytes(), path.name)  # build report: UTF-8 text without private material
             assert sums[item['name']] == item['sha256'], item['name']
             assert (folder / item['name']).stat().st_size == item['size'], item['name']
         if parse_version(manifest['version']).requires((1, 0, 0)):
