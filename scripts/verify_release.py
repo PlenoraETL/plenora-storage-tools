@@ -62,6 +62,8 @@ def main():
             path = folder / item['name']
             if path.name.endswith(('.crate', '.whl', '.tar.gz', '.zip')):
                 verify_distribution(path)  # exact inventory and content of the archive
+            elif path.name in ('plenora-storage', 'plenora-storage.exe'):
+                pass  # the executable is compared byte for byte with the CLI archive below
             else:
                 classify_member(path.read_bytes(), path.name)  # build report: UTF-8 text without private material
             assert sums[item['name']] == item['sha256'], item['name']
