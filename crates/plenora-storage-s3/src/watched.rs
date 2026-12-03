@@ -1,14 +1,16 @@
-//! S3 requests under the inactivity limit of
+//! HTTP requests under the inactivity limit of
 //! [`plenora_storage_core::Inactivity`]: the request body re-arms the clock
 //! as the transport takes each frame, the clock runs while the answer is
 //! awaited, and the response body re-arms it with each frame delivered.
 //!
-//! Every request `object_store` sends goes through here, reads and writes
-//! alike, so there is no routing decision to get wrong: `UploadPartCopy`,
-//! `CompleteMultipartUpload` and a multipart part follow the same rule. A copy
-//! of `plenora-storage-providers/src/watched.rs`, kept in step with it, because
-//! the adapters implement `http_body::Body`, which must not cross the public API
-//! of `plenora-storage-core`.
+//! Every request of the HTTP providers goes through here, reads and writes
+//! alike, so there is no routing decision to get wrong: `UploadPartCopy`, a
+//! multipart part, a zero-byte mutation (DELETE, MKCOL) and a 1 GiB upload
+//! follow the same rule. This is the single home of the adapters: the
+//! `plenora-storage-providers` crate imports it from here, because the adapters
+//! implement `http_body::Body`, which must not cross the public API of
+//! `plenora-storage-core`. Hidden from the documented surface: not a contract.
+
 use bytes::{Buf, Bytes};
 use http_body::{Body, Frame, SizeHint};
 use plenora_storage_core::{Inactivity, InactivityTimeout};
@@ -19,17 +21,22 @@ use std::{
 };
 use tokio::time::Sleep;
 
-/// Largest piece of a request body handed to the transport at once. A body
-/// frame can be a whole multipart part held in memory: taken in one piece it
+/// A transport failure of a watched request.
+pub type BoxError = Box<dyn std::error::Error + Send + Sync>;
+
+/// Largest piece of a request body handed to the transport at once.
+///
+/// A body frame can be a whole multipart part held in memory: taken in one piece it
 /// would count as progress only once, however long the socket takes to send
 /// it, and a slow link would be cut while still moving. In 64 KiB pieces the
 /// clock follows the socket.
 const PIECE: usize = 64 * 1024;
 
-/// A request body whose data re-arms the clock as the transport takes it,
-/// split into pieces of at most [`PIECE`] bytes. Only non-empty data is
-/// progress: empty frames, trailers, the end of the body and errors leave the
-/// clock running.
+/// A request body whose data re-arms the clock as the transport takes it, split
+/// into pieces of at most [`PIECE`] bytes.
+///
+/// Only non-empty data is progress: empty frames, trailers, the end of the body
+/// and errors leave the clock running.
 pub struct RequestBody<B> {
     inner: B,
     inactivity: Inactivity,
@@ -176,6 +183,51 @@ impl<B: Body + Unpin, E> Body for ResponseBody<B, E> {
     fn size_hint(&self) -> SizeHint {
         self.inner.size_hint()
     }
+}
+
+/// Sends `request` with the inactivity limit `idle` (none with a deadline,
+/// which the client's total timeout and the operation control enforce).
+///
+/// # Errors
+/// The transport failure; an inactivity timeout is an I/O error of kind
+/// `TimedOut` in the chain, which `transport_failure` maps to `timeout`.
+pub async fn send(
+    request: reqwest::RequestBuilder,
+    idle: Option<Duration>,
+) -> Result<reqwest::Response, BoxError> {
+    let (client, request) = request.build_split();
+    let mut request = request?;
+    let inactivity = Inactivity::new(idle);
+    if inactivity.limit().is_none() {
+        return Ok(client.execute(request).await?);
+    }
+    if let Some(body) = request.body_mut().take() {
+        *request.body_mut() = Some(reqwest::Body::wrap(RequestBody::new(
+            body,
+            inactivity.clone(),
+        )));
+    }
+    let response = inactivity
+        .guard(client.execute(request))
+        .await
+        .map_err(std::io::Error::from)??;
+    inactivity.touch();
+    let status = response.status();
+    let version = response.version();
+    let headers = response.headers().clone();
+    let body = ResponseBody::new(
+        reqwest::Body::from(response),
+        inactivity,
+        |failure| match failure {
+            BodyFailure::Inner(error) => BoxError::from(error),
+            BodyFailure::Inactive(timeout) => BoxError::from(std::io::Error::from(timeout)),
+        },
+    );
+    let mut watched = ::http::Response::new(reqwest::Body::wrap(body));
+    *watched.status_mut() = status;
+    *watched.version_mut() = version;
+    *watched.headers_mut() = headers;
+    Ok(reqwest::Response::from(watched))
 }
 
 /// Runs one `object_store` request on `client` with the inactivity limit

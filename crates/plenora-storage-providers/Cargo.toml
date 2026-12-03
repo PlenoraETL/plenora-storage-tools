@@ -13,10 +13,10 @@ readme = "../../README.md"
 default = ["full"]
 full = ["local", "azure", "gcs", "smb", "webdav"]
 local = ["dep:cap-std"]
-azure = ["dep:object_store", "dep:reqwest", "dep:http", "dep:http-body", "dep:rustls", "dep:quick-xml", "dep:url", "dep:base64", "dep:hmac", "dep:time"]
-gcs = ["dep:reqwest", "dep:http", "dep:http-body", "dep:rustls", "dep:url"]
+azure = ["dep:plenora-storage-s3", "dep:object_store", "dep:reqwest", "dep:http", "dep:http-body", "dep:rustls", "dep:quick-xml", "dep:url", "dep:base64", "dep:hmac", "dep:time"]
+gcs = ["dep:plenora-storage-s3", "dep:reqwest", "dep:http", "dep:http-body", "dep:rustls", "dep:url"]
 smb = ["dep:smb2"]
-webdav = ["dep:reqwest", "dep:http", "dep:http-body", "dep:rustls", "dep:quick-xml", "dep:url", "dep:percent-encoding"]
+webdav = ["dep:plenora-storage-s3", "dep:reqwest", "dep:http", "dep:http-body", "dep:rustls", "dep:quick-xml", "dep:url", "dep:percent-encoding"]
 
 [dependencies]
 hex.workspace = true
@@ -32,6 +32,7 @@ http = { workspace = true, optional = true }
 http-body = { workspace = true, optional = true }
 object_store = { version = "=0.14.2", default-features = false, features = ["azure"], optional = true }
 plenora-storage-core = { path = "../plenora-storage-core", version = "4.1.0" }
+plenora-storage-s3 = { path = "../plenora-storage-s3", version = "4.1.0", optional = true }
 quick-xml = { workspace = true, optional = true }
 reqwest = { workspace = true, features = ["rustls"], optional = true }
 rustls = { workspace = true, optional = true }

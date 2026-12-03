@@ -22,7 +22,8 @@ use validation::{
 };
 
 mod list_validation;
-mod watched;
+#[doc(hidden)]
+pub mod watched;
 
 #[cfg(fuzzing)]
 /// Exercise S3 listing validation in instrumented builds.

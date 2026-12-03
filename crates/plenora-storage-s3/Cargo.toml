@@ -15,6 +15,7 @@ hex.workspace = true
 async-trait.workspace = true
 bytes.workspace = true
 futures-util.workspace = true
+http.workspace = true
 http-body.workspace = true
 object_store.workspace = true
 plenora-storage-core = { path = "../plenora-storage-core", version = "4.1.0" }

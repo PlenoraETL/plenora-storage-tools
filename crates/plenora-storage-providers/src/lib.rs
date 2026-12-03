@@ -40,7 +40,7 @@ mod smb;
 #[cfg(feature = "smb")]
 mod smb_listing;
 #[cfg(any(feature = "azure", feature = "gcs", feature = "webdav"))]
-mod watched;
+use plenora_storage_s3::watched;
 #[cfg(feature = "webdav")]
 mod webdav;
 
