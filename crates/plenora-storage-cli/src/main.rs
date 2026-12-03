@@ -212,4 +212,3 @@ fn execution_control(deadline: Option<&str>) -> StorageResult<ExecutionControl> 
     };
     Ok(control.with_deadline(instant))
 }
-

@@ -2349,7 +2349,7 @@ checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 
 [[package]]
 name = "plenora-smb2"
-version = "4.0.0"
+version = "4.1.0"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -2378,7 +2378,7 @@ dependencies = [
 
 [[package]]
 name = "plenora-storage-cli"
-version = "4.0.0"
+version = "4.1.0"
 dependencies = [
  "clap",
  "futures-util",
@@ -2393,7 +2393,7 @@ dependencies = [
 
 [[package]]
 name = "plenora-storage-core"
-version = "4.0.0"
+version = "4.1.0"
 dependencies = [
  "async-trait",
  "getrandom 0.4.3",
@@ -2409,7 +2409,7 @@ dependencies = [
 
 [[package]]
 name = "plenora-storage-engine"
-version = "4.0.0"
+version = "4.1.0"
 dependencies = [
  "plenora-storage-core",
  "plenora-storage-ftp",
@@ -2422,7 +2422,7 @@ dependencies = [
 
 [[package]]
 name = "plenora-storage-ftp"
-version = "4.0.0"
+version = "4.1.0"
 dependencies = [
  "async-trait",
  "hex",
@@ -2440,7 +2440,7 @@ dependencies = [
 
 [[package]]
 name = "plenora-storage-providers"
-version = "4.0.0"
+version = "4.1.0"
 dependencies = [
  "async-trait",
  "base64",
@@ -2470,7 +2470,7 @@ dependencies = [
 
 [[package]]
 name = "plenora-storage-py"
-version = "4.0.0"
+version = "4.1.0"
 dependencies = [
  "plenora-storage-core",
  "plenora-storage-engine",
@@ -2482,7 +2482,7 @@ dependencies = [
 
 [[package]]
 name = "plenora-storage-s3"
-version = "4.0.0"
+version = "4.1.0"
 dependencies = [
  "async-trait",
  "bytes",
@@ -2503,7 +2503,7 @@ dependencies = [
 
 [[package]]
 name = "plenora-storage-sftp"
-version = "4.0.0"
+version = "4.1.0"
 dependencies = [
  "async-trait",
  "aws-lc-rs",
