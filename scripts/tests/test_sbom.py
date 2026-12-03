@@ -9,7 +9,9 @@ import os
 import shutil
 import subprocess
 from unittest.mock import patch
+import sys
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 spec = importlib.util.spec_from_file_location('render_sbom', Path(__file__).resolve().parents[1] / 'render_sbom.py')
 sbom = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sbom)

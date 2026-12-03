@@ -1,5 +1,26 @@
 # Changelog
 
+## 4.1.0 — Non rilasciata
+
+- Processo di famiglia: un solo comando di qualifica (`python scripts/qualifica.py
+  --solo-verifica`, verbale JSON, gruppi `rust`, `statici`, `windows`) con il piano
+  in `scripts/piano_gate.py`; quattro workflow (`ci.yml` su push e PR, `notturno.yml`
+  settimanale con coverage, fuzz, dipendenze, conformance Docker e candidato Windows,
+  `lunghe.yml` a richiesta per trasferimenti, pressione disco e fuzz lungo,
+  `release.yml` dal tag con CI e controlli settimanali sul commit, build dei due
+  target, compatibilità Python, scansione dei componenti nativi e pubblicazione
+  attestata) al posto dei nove workflow precedenti.
+- Tolti il flusso di qualifica su VM dedicata (campagna, ammissione, lease, watchdog
+  di fase, bundle `qualification-input`, draft GitHub) e il runner locale derivato
+  dai workflow; il rilascio parte dal tag e `scripts/release_assets.py` compone gli
+  asset dai due target verificati. Tolti gli inventari derivati dal codice
+  (`api/*.json` e il gate di compatibilità API, `docs/STATO.md`,
+  `docs/API-INVENTORY.md`, `python_historical_evidence.json`, inventario delle prove
+  e copertura delle guardie di rilascio). Le evidenze storiche in `docs/evidence`
+  restano come archivio.
+- `scripts/package_files.json` resta l'inventario esatto di ciò che si pubblica;
+  via la distribuzione `qualification` e i documenti pubblici del bundle.
+
 ## 4.0.0 — 2026-11-15
 
 - Compare shared source archives by canonical file content and publish the exact qualified Linux gzip; retain platform-specific compressed digests and provenance.

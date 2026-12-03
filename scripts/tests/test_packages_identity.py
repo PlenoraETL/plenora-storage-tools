@@ -21,25 +21,6 @@ class SourceIdentityTests(unittest.TestCase):
                 gate.scan_entries([(name, archive([('anything', b'text')]))], {name: rule}, 0, context)
 
     @gate.repository_snapshot
-    def test_changed_source_inside_archive_and_qualification(self):
-        name = 'plenora-storage-3.0.5-source.tar.gz'
-        member = 'README.md'
-        original = gate.checkout_source_bytes(member)
-        nested = 'x86_64-pc-windows-msvc/' + name
-        rule = {'container': {'format': 'gzip', 'distribution': True}}
-        policy = {'source': [member], 'qualification': [nested],
-                  'member_rules': {'qualification': {nested: rule}}}
-        with patch.object(gate, 'registry', return_value=policy):
-            for payload in (original, original + b'changed', original + rsa_key().hex().encode()):
-                packed = archive([('plenora-storage-3.0.5/' + member, payload)])
-                bundle = archive([('3.0.5/' + nested, packed)])
-                for data, filename in ((packed, name),
-                                       (bundle, 'plenora-storage-3.0.5-qualification.tar.gz')):
-                    if payload == original:
-                        gate.scan_distribution(data, filename)
-                    else:
-                        with self.assertRaisesRegex(ValueError, 'differs from git'):
-                            gate.scan_distribution(data, filename)
 
     @gate.repository_snapshot
     def test_text_and_untracked_sources_across_distributions(self):

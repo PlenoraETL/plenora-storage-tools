@@ -16,7 +16,9 @@ GRUPPI = {
              'build-cli', 'check-features', 'rust-docs'},
     'statici': set(),
 }
-GRUPPI['windows'] = GRUPPI['rust'] | {'packages-build', 'sdk-offline'}
+# Su Windows il checkout con autocrlf cambia i byte dei sorgenti: l'inventario esatto dei pacchetti
+# (check_packages) si verifica su Linux, dove nascono gli archivi pubblicati.
+GRUPPI['windows'] = GRUPPI['rust'] | {'sdk-offline'}
 
 # Comandi statici: nessuna build, rete o misura sostituita da uno snapshot.
 STATIC = [

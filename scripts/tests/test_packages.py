@@ -522,40 +522,6 @@ class BuildOutputTests(GitSnapshotTestCase):
                 record_rule({'source': 'tracked', 'sha256': '0' * 64}, b'replacement')
 
 
-    def test_complete_qualification_build_containers_and_roles(self):
-        def distribution(name):
-            kind, prefix, expected = gate.distribution_policy(name)
-            context = name.rsplit('/', 1)[-1].split('-', 2)[2][:-4] if name.endswith('.whl') else kind
-            files = []
-            for member, rule in expected.items():
-                if 'source' in rule:
-                    payload = gate.source_bytes(rule['source'])
-                elif 'container' in rule:
-                    payload = distribution(member)
-                elif (native := gate.native_member(context, member)):
-                    payload = self.native('x86_64-unknown-linux-gnu' if native[2] == 'elf' else 'x86_64-pc-windows-msvc', native[3])
-                else:
-                    payload = source_fixture(context, member)
-                files.append((prefix + member, payload))
-            return archive(files, name.endswith(('.whl', '.zip')))
-        name = 'plenora-storage-1.2.3-qualification.tar.gz'
-        data = distribution(name)
-        gate.scan_distribution(data, name)
-        entries = gate.members(data)
-        for bad in (entries[:-1], entries + [('1.2.3/unlisted.crate', archive([('key', rsa_key())]))]):
-            with self.assertRaisesRegex(ValueError, 'inventory mismatch'):
-                gate.scan_distribution(archive(bad), name)
-
-
-    def test_standalone_archive_cannot_bypass_parent_inventory(self):
-        import tempfile
-        with tempfile.TemporaryDirectory() as temporary:
-            path = Path(temporary) / 'plenora-storage-1.2.3-source.tar.gz'
-            path.write_bytes(archive([('plenora-storage-1.2.3/readme', b'safe')]))
-            with self.assertRaisesRegex(ValueError, 'undeclared standalone'):
-                gate.verify_distribution(path, member='unknown/' + path.name)
-
-
     def test_three_policy_role_bypasses_are_rejected(self):
         native = self.native('x86_64-unknown-linux-gnu')
         build = {'build': {'role': 'cli', 'target': 'x86_64-unknown-linux-gnu', 'format': 'elf'}}
@@ -621,52 +587,6 @@ class BuildOutputTests(GitSnapshotTestCase):
                         gate.scan_entries([('source.bin', data)], {'source.bin': binary_rule(data)}, 0)
 
 class EntryPointRegressionTests(GitSnapshotTestCase):
-    def test_same_native_bytes_through_all_release_paths(self):
-        import tempfile
-        import verify_release
-        from versioning import parse_version
-        version = '0.2.0'
-        for target, kind, binary, suffix in (
-                ('x86_64-unknown-linux-gnu', 'cli-linux', 'plenora-storage', '.tar.gz'),
-                ('x86_64-pc-windows-msvc', 'cli-windows', 'plenora-storage.exe', '.zip')):
-            data = BuildOutputTests.native(target)
-            name = f'plenora-storage-{version}-{target}{suffix}'
-            packed = archive([(binary, data)], suffix == '.zip')
-            member = target + '/' + binary
-            nested = target + '/' + name
-            rule = {'container': {'format': 'zip' if suffix == '.zip' else 'gzip', 'distribution': True}}
-            policy = {kind: [binary], 'qualification': [member, nested],
-                      'member_rules': {'qualification': {nested: rule}}}
-            with self.subTest(target=target), tempfile.TemporaryDirectory() as temporary, \
-                    patch.object(gate, 'registry', return_value=policy), \
-                    patch.object(gate, 'workspace_version', return_value=parse_version(version)):
-                root = Path(temporary) / version
-                folder = root / target
-                folder.mkdir(parents=True)
-                (folder / binary).write_bytes(data)
-                (folder / name).write_bytes(packed)
-                gate.scan_distribution(packed, name)
-                gate.verify_distribution(folder / name)
-                gate.verify_distribution(folder / binary, member=member)
-                gate.verify_distribution(folder / name, member=nested)
-                bundle = archive([(version + '/' + member, data), (version + '/' + nested, packed)])
-                gate.scan_distribution(bundle, f'plenora-storage-{version}-qualification.tar.gz')
-                outer = archive([(name, packed)], True)
-                gate.classify_member(outer, rule=binary_rule(outer, {'format': 'zip', 'members': {name: rule}}))
-                artifacts = [{'name': n, 'sha256': hashlib.sha256(d).hexdigest(), 'size': len(d)}
-                             for n, d in ((binary, data), (name, packed))]
-                manifest = {'version': version, 'target': target, 'source_sha256': 'synthetic', 'artifacts': artifacts}
-                (folder / 'release-manifest.json').write_text(json.dumps(manifest))
-                (folder / 'SHA256SUMS').write_text('\n'.join(
-                    hashlib.sha256((folder / n).read_bytes()).hexdigest() + '  ' + n
-                    for n in (binary, name, 'release-manifest.json')))
-                (folder / 'adoption-manifest-v4.json').write_text(json.dumps({'schema_version': 4, 'artifacts': []}))
-                with patch.object(sys, 'argv', ['verify_release.py', str(root)]), \
-                        patch.object(verify_release, 'adoption_errors', return_value=[]):
-                    verify_release.main()
-                (folder / binary).write_bytes(b'invalid native')
-                with self.assertRaisesRegex(ValueError, 'native'):
-                    gate.verify_distribution(folder / binary, member=member)
 
     def test_zip_entry_types_in_complete_wheel_and_nested_zip(self):
         import stat

@@ -25,8 +25,7 @@ Le prove su AWS S3, Azure Blob e GCS reali sono rinviate: i tre adapter restano
 disponibili, ma i servizi cloud gestiti non sono ancora qualificati.
 
 L'[indice della documentazione](docs/README.md) raccoglie le guide correnti e
-separa i resoconti storici. L'inventario deriva dal codice in
-[docs/STATO.md](docs/STATO.md). Il [modello di qualità](docs/database-alignment.md)
+separa i resoconti storici. Il [modello di qualità](docs/database-alignment.md)
 segue Database Tools. Il [confronto storico](docs/database-reference-review.md)
 descrive la situazione della RC1; [Qualità 2.0](docs/quality-2.0.md) e il
 [piano 2.0](docs/roadmap-2.0.0.md) registrano gli interventi e la qualifica.
@@ -162,18 +161,15 @@ distribuiti. Il fork `crates/plenora-smb2` deriva dal crate `smb2` e conserva
 la licenza upstream MIT OR Apache-2.0 con i relativi testi
 ([provenienza](crates/plenora-smb2/PROVENANCE.md)).
 
-## Candidati di release
+## Qualifica e rilascio
 
-`cargo fetch --locked`, poi `python scripts/build_release.py` producono binari,
-crate Rust, wheel Python testata, SBOM, contratti e SHA-256 in `dist/`. Installare
-prima `maturin==1.16.0`. Il flag `--allow-dirty` serve solo
-per candidati locali da modifiche non committate. La verifica compila un
-consumer esterno e la CLI dagli archivi estratti. La procedura operativa e i
-limiti supportati sono in [docs/release.md](docs/release.md).
+`python scripts/qualifica.py --solo-verifica` esegue in locale la stessa qualifica
+della CI (suite Rust, controlli statici, pacchetti, wheel) e scrive un verbale JSON
+in `target/qualifica/`. `cargo fetch --locked`, poi `python scripts/build_release.py`
+producono binari, crate Rust, wheel Python testata, SBOM, contratti e SHA-256 in
+`dist/`; il rilascio parte dal tag `v*` e pubblica solo a CI e controlli settimanali
+verdi sul commit del tag. Procedura e limiti sono in [docs/release.md](docs/release.md).
 
-La distribuzione richiede `release-qualification.json` con stato
-`qualified_for_publication`, generato solo dopo i gate sul commit definitivo.
-Una build riuscita da sola non sostituisce questa qualifica.
 
 Piattaforme supportate: Linux e Windows. Gli altri sistemi sono rifiutati in
 compilazione. Le prove lunghe si avviano manualmente: vedere

@@ -133,7 +133,7 @@ La [CI](../.github/workflows/ci.yml) esegue già i gate di questa baseline:
 
 L'`inventario generato` collega le firme complete dei sette
 crate Rust, gli snapshot CLI/Python e i requisiti dei contratti. La
-[baseline](../api/README.md) della serie alfa è ora protetta dalla CI sui due
+`baseline` della serie alfa è ora protetta dalla CI sui due
 target e dal workflow di release. Il controllo è conservativo: blocca anche
 aggiunte da valutare esplicitamente, senza dichiararle automaticamente breaking.
 Le prove negative verificano che il gate rilevi le modifiche incompatibili.

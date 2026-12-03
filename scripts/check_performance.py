@@ -5,6 +5,7 @@ import hashlib
 import json
 import strict_json
 import math
+from fixture_connections import BUFFERED, PROVIDERS
 from pathlib import Path
 import sys
 from statistics import median
