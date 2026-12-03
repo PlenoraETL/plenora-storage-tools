@@ -33,10 +33,10 @@ def build(output, release=True, environment=None):
     wheel = wheels[0]
     verify_distribution(wheel)
     environment = Path(environment).resolve() if environment is not None else ROOT / 'target/python-sdk-test'
-    venv.EnvBuilder(with_pip=False).create(environment)
+    venv.EnvBuilder(with_pip=False, clear=True).create(environment)  # fresh: target/ may come from a cache
     python = environment / ('Scripts/python.exe' if sys.platform == 'win32' else 'bin/python')
     # The parent's pip installs into the clean environment: no ensurepip copy inside the venv.
-    subprocess.run([sys.executable, '-m', 'pip', '--python', str(python), 'install', '--no-index', '--force-reinstall', str(wheel)], check=True)
+    subprocess.run([sys.executable, '-m', 'pip', '--python', str(python), 'install', '--no-index', str(wheel)], check=True)
     with tempfile.TemporaryDirectory(prefix='storage-wheel-tests-') as temporary:
         result = subprocess.run([str(python), '-I', '-m', 'unittest', 'discover', '-s',
                                  str(ROOT / 'crates/plenora-storage-py/python/tests'), '-v'],
