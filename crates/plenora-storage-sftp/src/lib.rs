@@ -17,11 +17,11 @@ use errors::{
 };
 use transfer::{
     atomic_replace, copy_with_control, discard_staged_object, ensure_parent_directories,
-    list_limit, public_metadata, qualify_atomic_session, relative_key, remote_path, scan_directory,
-    temporary_path, transfer_result,
+    public_metadata, qualify_atomic_session, relative_key, remote_path, scan_directory,
+    temporary_path,
 };
 use validation::{
-    parse_config, validate_file_metadata, validate_key, validate_prefix, validate_sftp_publication,
+    parse_config, validate_config, validate_file_metadata, validate_key, validate_sftp_publication,
 };
 mod validation;
 
@@ -36,14 +36,17 @@ use std::{
 
 use async_trait::async_trait;
 use plenora_storage_core::{
-    ArtifactMetadata, CopyRequest, CredentialMaterial, CredentialResolver, DeleteRequest,
-    DeleteResult, ErrorCategory, ErrorPhase, ExecutionControl, GetRequest, IntegrityMetadata,
-    ObjectMetadata, OperationContext, ProviderCapabilities, ProviderConnection,
-    ProviderListRequest, ProviderListResult, PublicationPolicy, PutRequest, RemoteEffect,
-    RetryDisposition, StatRequest, StorageError, StorageProvider, StorageResult, TestResult,
-    TransferResult, directory_may_contain, key_matches_prefix, resolve_network_target,
-    validate_object_key, validate_object_prefix,
+    CopyRequest, CredentialMaterial, CredentialResolver, DeleteRequest, DeleteResult,
+    ErrorCategory, ErrorPhase, ExecutionControl, GetRequest, ObjectMetadata, OperationContext,
+    ProviderCapabilities, ProviderConnection, ProviderListRequest, ProviderListResult,
+    PublicationPolicy, PutRequest, RemoteEffect, RetryDisposition, StatRequest, StorageError,
+    StorageProvider, StorageResult, TestResult, TransferResult, directory_may_contain,
+    key_matches_prefix, resolve_network_target, rfc3339_from_system_time, validate_object_key,
 };
+
+fn transfer_result(key: String, bytes_transferred: u64, digest: Sha256) -> TransferResult {
+    TransferResult::sha256(key, bytes_transferred, digest)
+}
 use russh::{
     client,
     keys::{HashAlg, PrivateKey, PrivateKeyWithHashAlg, PublicKeyOrCertificate, decode_secret_key},

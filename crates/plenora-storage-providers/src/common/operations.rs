@@ -6,8 +6,9 @@ use super::{
     OperationContext, Provider, ProviderCapabilities, ProviderConnection, ProviderFactory,
     ProviderListRequest, ProviderListResult, PutRequest, Sha256, StatRequest, StorageError,
     StorageProvider, StorageResult, TestResult, TransferResult, async_trait, buffer_limit, invalid,
-    io_error, limit_error, metadata, transfer, validate_object_key, validate_object_prefix,
+    io_error, limit_error, metadata, transfer,
 };
+use plenora_storage_core::LIST_DEFAULT_MAX_ITEMS;
 
 #[async_trait]
 impl<F: ProviderFactory> StorageProvider for Provider<F> {
@@ -22,10 +23,6 @@ impl<F: ProviderFactory> StorageProvider for Provider<F> {
         connection: &ProviderConnection,
         policy: &EngineConfig,
     ) -> StorageResult<()> {
-        connection.validate()?;
-        if connection.provider != F::ID || connection.config_contract != F::CONTRACT {
-            return Err(invalid("PROVIDER_CONFIG_MISMATCH"));
-        }
         F::validate(connection, policy).map_err(|error| error.with_provider(F::ID))
     }
     fn capabilities(&self) -> ProviderCapabilities {
@@ -101,14 +98,7 @@ impl<F: ProviderFactory> StorageProvider for Provider<F> {
         context: &OperationContext<'_>,
     ) -> StorageResult<ProviderListResult> {
         let outcome = async {
-            validate_object_prefix(request.prefix.as_deref().unwrap_or_default())?;
-            if let Some(after) = &request.start_after {
-                validate_object_key(after)?;
-            }
-            let limit = request.max_items.unwrap_or(1000);
-            if limit == 0 || limit > context.policy.max_list_items {
-                return Err(limit_error());
-            }
+            let limit = request.max_items.unwrap_or(LIST_DEFAULT_MAX_ITEMS);
             let mut backend = self.connect(connection, context).await?;
             context
                 .control
@@ -126,7 +116,6 @@ impl<F: ProviderFactory> StorageProvider for Provider<F> {
         context: &OperationContext<'_>,
     ) -> StorageResult<ObjectMetadata> {
         let outcome = async {
-            validate_object_key(&request.key)?;
             let mut backend = self.connect(connection, context).await?;
             context
                 .control
@@ -145,7 +134,6 @@ impl<F: ProviderFactory> StorageProvider for Provider<F> {
         context: &OperationContext<'_>,
     ) -> StorageResult<TransferResult> {
         let outcome = async {
-            validate_object_key(&request.key)?;
             let mut backend = self.connect(connection, context).await?;
             let (meta, mut reader) = context
                 .control
@@ -224,7 +212,6 @@ impl<F: ProviderFactory> StorageProvider for Provider<F> {
     ) -> StorageResult<TransferResult> {
         let outcome = async {
             self.validate_put(request, context)?;
-            self.validate_connection(connection, context.policy)?;
             if self.spooled_uploads {
                 return self
                     .put_prepared(connection, request, source, context)
@@ -285,7 +272,6 @@ impl<F: ProviderFactory> StorageProvider for Provider<F> {
         context: &OperationContext<'_>,
     ) -> StorageResult<DeleteResult> {
         let outcome = async {
-            validate_object_key(&request.key)?;
             let mut backend = self.connect(connection, context).await?;
             let result = context
                 .control
@@ -315,7 +301,6 @@ impl<F: ProviderFactory> StorageProvider for Provider<F> {
         context: &OperationContext<'_>,
     ) -> StorageResult<ObjectMetadata> {
         let outcome = async {
-            validate_object_key(&request.source_key)?;
             let put = PutRequest {
                 key: request.destination_key.clone(),
                 overwrite: request.overwrite,
@@ -325,9 +310,6 @@ impl<F: ProviderFactory> StorageProvider for Provider<F> {
                 metadata: BTreeMap::new(),
             };
             self.validate_put(&put, context)?;
-            if request.source_key == request.destination_key {
-                return Err(invalid("COPY_TARGET_EQUALS_SOURCE"));
-            }
             if self.spooled_uploads {
                 return self.copy_prepared(connection, request, &put, context).await;
             }

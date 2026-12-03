@@ -40,11 +40,12 @@ pub use inactivity::{Inactivity, InactivityTimeout};
 pub use model::{
     ArtifactMetadata, ArtifactReference, ArtifactSinkReference, CONNECTION_CONFIG_MAX_PROPERTIES,
     CopyInput, CopyRequest, DeleteInput, DeleteRequest, DeleteResult, GetInput, GetRequest,
-    IntegrityMetadata, ListInput, ListRequest, ListResult, OBJECT_KEY_MAX_CHARS,
-    OPERATION_SCHEMA_VERSION, ObjectMetadata, ProviderConnection, ProviderListRequest,
-    ProviderListResult, PublicationPolicy, PutInput, PutRequest, StatInput, StatRequest, TestInput,
-    TestResult, TransferResult, directory_may_contain, is_secret_field_name, key_matches_prefix,
-    validate_object_key, validate_object_prefix, validate_operation_schema_version,
+    IntegrityMetadata, LIST_DEFAULT_MAX_ITEMS, ListInput, ListRequest, ListResult,
+    OBJECT_KEY_MAX_CHARS, OPERATION_SCHEMA_VERSION, ObjectMetadata, ProviderConnection,
+    ProviderListRequest, ProviderListResult, PublicationPolicy, PutInput, PutRequest, StatInput,
+    StatRequest, TestInput, TestResult, TransferResult, admit_list_limit, directory_may_contain,
+    is_remote_root, is_secret_field_name, key_matches_prefix, validate_object_key,
+    validate_object_prefix, validate_operation_schema_version,
 };
 pub use network::resolve_network_target;
 pub use provider::{OperationContext, StorageProvider};

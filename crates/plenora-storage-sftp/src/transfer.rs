@@ -1,12 +1,11 @@
 //! Bounded transfer, listing and publication primitives.
 
 use super::{
-    ArtifactMetadata, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, CLEANUP_BUDGET, Digest,
-    ErrorCategory, ErrorPhase, IntegrityMetadata, Metadata, ObjectMetadata, OperationContext,
-    Ordering, PROVIDER_ID, Packet, ProviderListRequest, RawSftpSession, RemoteEffect,
-    RetryDisposition, SftpError, SftpSession, Sha256, StatusCode, StorageError, StorageResult,
-    SystemTime, TEMPORARY_NAME_NONCE, TransferResult, configuration_error, list_scan_limit_error,
-    map_sftp_error, stream_error, transfer_limit_error, validate_key,
+    AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, CLEANUP_BUDGET, Digest, ErrorPhase,
+    Metadata, ObjectMetadata, OperationContext, Ordering, PROVIDER_ID, Packet, RawSftpSession,
+    SftpError, SftpSession, Sha256, StatusCode, StorageError, StorageResult, SystemTime,
+    TEMPORARY_NAME_NONCE, configuration_error, list_scan_limit_error, map_sftp_error,
+    rfc3339_from_system_time, stream_error, transfer_limit_error, validate_key,
 };
 
 pub async fn qualify_atomic_session(session: &RawSftpSession) -> StorageResult<()> {
@@ -258,53 +257,11 @@ where
     Ok((transferred, digest))
 }
 
-pub fn list_limit(
-    request: &ProviderListRequest,
-    context: &OperationContext<'_>,
-) -> StorageResult<usize> {
-    let limit = request.max_items.unwrap_or(1_000);
-    if limit == 0 || limit > context.policy.max_list_items {
-        return Err(StorageError::new(
-            ErrorCategory::ResourceLimit,
-            ErrorPhase::Validate,
-            RemoteEffect::None,
-            RetryDisposition::Never,
-            "LIST_LIMIT_INVALID",
-            "list max_items is zero or exceeds the engine policy",
-        )
-        .with_provider(PROVIDER_ID));
-    }
-    Ok(limit)
-}
-
 pub fn public_metadata(key: String, metadata: &Metadata) -> ObjectMetadata {
     ObjectMetadata {
         key,
         size: metadata.len(),
-        last_modified: metadata.modified().ok().and_then(format_system_time),
-        etag: None,
-        version: None,
-    }
-}
-
-pub fn format_system_time(value: SystemTime) -> Option<String> {
-    plenora_storage_core::rfc3339_from_system_time(value)
-}
-
-pub fn transfer_result(key: String, bytes_transferred: u64, digest: Sha256) -> TransferResult {
-    let checksum = IntegrityMetadata {
-        algorithm: "sha256".to_owned(),
-        value: hex::encode(digest.finalize()),
-    };
-    TransferResult {
-        key,
-        bytes_transferred,
-        artifact: ArtifactMetadata {
-            content_type: None,
-            size: Some(bytes_transferred),
-            sha256: Some(checksum.value.clone()),
-        },
-        checksum,
+        last_modified: metadata.modified().ok().and_then(rfc3339_from_system_time),
         etag: None,
         version: None,
     }

@@ -17,28 +17,28 @@ use errors::{
 };
 use transfer::{
     abort_transfer, copy_with_control, ensure_parent_directories, finish_upload, ftp_object_exists,
-    list_limit, public_metadata, scan_directory, stat_file, transfer_result,
+    public_metadata, scan_directory, stat_file,
 };
 use validation::{
-    parse_config, validate_file_metadata, validate_ftp_publication, validate_key, validate_prefix,
+    parse_config, validate_config, validate_file_metadata, validate_ftp_publication, validate_key,
 };
 mod validation;
 
-use std::{
-    collections::BTreeMap,
-    sync::Arc,
-    time::{Duration, SystemTime},
-};
+use std::{collections::BTreeMap, sync::Arc, time::Duration};
 
 use async_trait::async_trait;
 use plenora_storage_core::{
-    ArtifactMetadata, CopyRequest, CredentialResolver, DeleteRequest, DeleteResult, ErrorCategory,
-    ErrorPhase, GetRequest, IntegrityMetadata, ObjectMetadata, OperationContext,
-    ProviderCapabilities, ProviderConnection, ProviderListRequest, ProviderListResult,
-    PublicationPolicy, PutRequest, RemoteEffect, RetryDisposition, StatRequest, StorageError,
-    StorageProvider, StorageResult, TestResult, TransferResult, directory_may_contain,
-    key_matches_prefix, resolve_network_target, validate_object_key, validate_object_prefix,
+    CopyRequest, CredentialResolver, DeleteRequest, DeleteResult, ErrorCategory, ErrorPhase,
+    GetRequest, ObjectMetadata, OperationContext, ProviderCapabilities, ProviderConnection,
+    ProviderListRequest, ProviderListResult, PublicationPolicy, PutRequest, RemoteEffect,
+    RetryDisposition, StatRequest, StorageError, StorageProvider, StorageResult, TestResult,
+    TransferResult, directory_may_contain, key_matches_prefix, resolve_network_target,
+    rfc3339_from_system_time, validate_object_key,
 };
+
+fn transfer_result(key: String, bytes_transferred: u64, digest: Sha256) -> TransferResult {
+    TransferResult::sha256(key, bytes_transferred, digest)
+}
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use suppaftp::{
@@ -143,7 +143,6 @@ impl FtpProvider {
         connection: &ProviderConnection,
         context: &OperationContext<'_>,
     ) -> StorageResult<FtpConnection> {
-        self.validate_connection(connection, context.policy)?;
         let config = parse_config(connection)?;
         if !self.secure && !context.policy.allow_insecure_ftp {
             return Err(StorageError::invalid_configuration(

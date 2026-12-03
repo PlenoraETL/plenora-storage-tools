@@ -6,7 +6,7 @@ use super::{
     StorageError, StorageProvider, StorageResult, TransferResult, abort_transfer,
     committed_mismatch_error, committed_verification_error, copy_with_control,
     ensure_parent_directories, finish_upload, map_ftp_error, stat_file, transfer_limit_error,
-    transfer_result, validate_file_metadata, validate_ftp_publication, validate_key,
+    transfer_result, validate_file_metadata, validate_ftp_publication,
 };
 
 pub async fn put(
@@ -27,7 +27,6 @@ pub async fn put(
                     .with_outcome(RemoteEffect::None, RetryDisposition::Never));
             }
             validate_ftp_publication(request.overwrite, request.publication_policy)?;
-            validate_key(&request.key)?;
             validate_file_metadata(request)?;
             let mut remote = context
                 .control
@@ -117,8 +116,6 @@ pub async fn copy(
         let mut parent_effect = false;
         let result = async {
             validate_ftp_publication(request.overwrite, request.publication_policy)?;
-            validate_key(&request.source_key)?;
-            validate_key(&request.destination_key)?;
             // A provider-copy would open the destination for writing while the source is
             // still being read, destroying the object being copied.
             if request.source_key == request.destination_key {

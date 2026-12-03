@@ -3,44 +3,40 @@
 use super::{
     ErrorCategory, ErrorPhase, FtpConnectionConfig, PROVIDER_ID, ProviderConnection,
     PublicationPolicy, PutRequest, RemoteEffect, RetryDisposition, StorageError, StorageResult,
-    configuration_error, validate_object_key, validate_object_prefix,
+    configuration_error, validate_object_key,
 };
+use plenora_storage_core::is_remote_root;
 
+/// Deserializes an admitted connection; the schema bounds are checked once by
+/// `validate_config`, from `validate_connection`.
 pub fn parse_config(connection: &ProviderConnection) -> StorageResult<FtpConnectionConfig> {
-    let config: FtpConnectionConfig =
-        serde_json::from_value(connection.config.clone()).map_err(|_| configuration_error())?;
-    // Serde alone accepts values that `plenora-storage-ftp-connection-v1`
-    // rejects, so the schema bounds are enforced here as well.
-    // Lengths are counted in code points, as JSON Schema `maxLength` does.
+    serde_json::from_value(connection.config.clone()).map_err(|_| configuration_error())
+}
+
+/// Serde alone accepts values that `plenora-storage-ftp-connection-v1` rejects,
+/// so the schema bounds are enforced here as well. Lengths are counted in code
+/// points, as JSON Schema `maxLength` does.
+pub fn validate_config(config: &FtpConnectionConfig) -> StorageResult<()> {
     let valid = (1..=253).contains(&config.host.chars().count())
         && !config.host.contains(char::is_whitespace)
         && !config.host.contains('\0')
         && config.port > 0
-        && is_valid_root(&config.root)
+        && is_remote_root(&config.root)
         && config
             .tls_ca_pem
             .as_ref()
             .is_none_or(|pem| !pem.is_empty() && pem.len() <= 65_536);
     if valid {
-        Ok(config)
+        Ok(())
     } else {
         Err(configuration_error())
     }
 }
 
-pub fn is_valid_root(root: &str) -> bool {
-    (1..=4_096).contains(&root.chars().count())
-        && !root.contains('\\')
-        && !root.contains('\0')
-        && !root.split('/').any(|part| part == "..")
-}
-
+/// A server-supplied name must be a public key, or the listing fails closed:
+/// request keys arrive already admitted by the engine.
 pub fn validate_key(key: &str) -> StorageResult<()> {
     validate_object_key(key).map_err(|error| error.with_provider(PROVIDER_ID))
-}
-
-pub fn validate_prefix(prefix: &str) -> StorageResult<()> {
-    validate_object_prefix(prefix).map_err(|error| error.with_provider(PROVIDER_ID))
 }
 
 pub fn validate_file_metadata(request: &PutRequest) -> StorageResult<()> {

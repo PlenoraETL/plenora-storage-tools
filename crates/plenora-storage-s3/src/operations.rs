@@ -8,8 +8,10 @@ use super::{
     RetryDisposition, S3Provider, Sha256, StatRequest, StorageError, StorageProvider,
     StorageResult, StreamExt, TestResult, TransferResult, artifact_sink_limit_error, async_trait,
     map_store_error, optional_prefix_path, parse_config, public_metadata, required_path,
-    sha256_metadata, transfer_limit_error, unrepresentable_key_error, validate_endpoint,
+    sha256_metadata, transfer_limit_error, unrepresentable_key_error, validate_config,
+    validate_endpoint,
 };
+use plenora_storage_core::LIST_DEFAULT_MAX_ITEMS;
 
 #[async_trait]
 impl StorageProvider for S3Provider {
@@ -19,14 +21,8 @@ impl StorageProvider for S3Provider {
         policy: &plenora_storage_core::EngineConfig,
     ) -> StorageResult<()> {
         let config = parse_config(connection)?;
-        let control = plenora_storage_core::ExecutionControl::default();
-        validate_endpoint(
-            &config.endpoint,
-            &OperationContext {
-                policy,
-                control: &control,
-            },
-        )?;
+        validate_config(&config)?;
+        validate_endpoint(&config.endpoint, policy)?;
         Ok(())
     }
 
@@ -94,18 +90,7 @@ impl StorageProvider for S3Provider {
         request: &ProviderListRequest,
         context: &OperationContext<'_>,
     ) -> StorageResult<ProviderListResult> {
-        let limit = request.max_items.unwrap_or(1_000);
-        if limit == 0 || limit > context.policy.max_list_items {
-            return Err(StorageError::new(
-                ErrorCategory::ResourceLimit,
-                ErrorPhase::Validate,
-                RemoteEffect::None,
-                RetryDisposition::Never,
-                "LIST_LIMIT_INVALID",
-                "list max_items is zero or exceeds the engine policy",
-            )
-            .with_provider(PROVIDER_ID));
-        }
+        let limit = request.max_items.unwrap_or(LIST_DEFAULT_MAX_ITEMS);
         let prefix = optional_prefix_path(request.prefix.as_deref())?;
         let offset = request
             .start_after

@@ -15,7 +15,7 @@ use crate::{
     ExecutionControl, GetRequest, ListRequest, ListResult, ObjectMetadata, OperationContext,
     ProviderConnection, ProviderListRequest, PutRequest, RemoteEffect, RetryDisposition,
     StatRequest, StorageError, StorageProvider, StorageResult, Surface, TestResult, TransferResult,
-    validate_object_key, validate_object_prefix,
+    admit_list_limit, validate_object_key, validate_object_prefix,
 };
 
 /// Lifetime of engine-local continuation cursors, in seconds.
@@ -238,6 +238,7 @@ impl Engine {
     ) -> StorageResult<ListResult> {
         let provider = self.provider(connection)?;
         validate_object_prefix(request.prefix.as_deref().unwrap_or_default())?;
+        let limit = admit_list_limit(request.max_items, &self.config)?;
         let start_after = request
             .cursor
             .as_deref()
@@ -246,7 +247,7 @@ impl Engine {
         let provider_request = ProviderListRequest {
             prefix: request.prefix.clone(),
             start_after,
-            max_items: request.max_items,
+            max_items: Some(limit),
         };
         let result = provider
             .list(connection, &provider_request, &self.context(control))
@@ -331,6 +332,7 @@ impl Engine {
     {
         let provider = self.provider(connection)?;
         validate_object_key(&request.key)?;
+        request.validate_metadata()?;
         if request
             .content_length
             .is_some_and(|length| length > self.config.max_transfer_bytes)

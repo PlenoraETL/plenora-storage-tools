@@ -7,10 +7,11 @@ use super::{
     ProviderListRequest, ProviderListResult, PutRequest, RemoteEffect, RetryDisposition,
     StatRequest, StorageError, StorageProvider, StorageResult, TestResult, TransferResult,
     async_trait, committed_mismatch_error, configuration_error, copy_with_control,
-    directory_may_contain, ftp_object_exists, key_matches_prefix, list_limit, list_name_error,
-    map_ftp_error, parse_config, public_metadata, scan_directory, stat_file, transfer_result,
-    validate_key, validate_prefix,
+    directory_may_contain, ftp_object_exists, key_matches_prefix, list_name_error, map_ftp_error,
+    parse_config, public_metadata, scan_directory, stat_file, transfer_result, validate_config,
+    validate_key,
 };
+use plenora_storage_core::LIST_DEFAULT_MAX_ITEMS;
 
 #[async_trait]
 impl StorageProvider for FtpProvider {
@@ -19,12 +20,9 @@ impl StorageProvider for FtpProvider {
         connection: &ProviderConnection,
         policy: &plenora_storage_core::EngineConfig,
     ) -> StorageResult<()> {
-        connection.validate()?;
         let config = parse_config(connection)?;
-        if connection.provider != self.id()
-            || connection.config_contract != self.config_contract()
-            || (!self.secure && config.tls_ca_pem.is_some())
-        {
+        validate_config(&config)?;
+        if !self.secure && config.tls_ca_pem.is_some() {
             return Err(configuration_error());
         }
         if !self.secure && !policy.allow_insecure_ftp {
@@ -130,11 +128,7 @@ impl StorageProvider for FtpProvider {
         context: &OperationContext<'_>,
     ) -> StorageResult<ProviderListResult> {
         let outcome = async {
-            let limit = list_limit(request, context)?;
-            validate_prefix(request.prefix.as_deref().unwrap_or_default())?;
-            if let Some(start_after) = request.start_after.as_deref() {
-                validate_key(start_after)?;
-            }
+            let limit = request.max_items.unwrap_or(LIST_DEFAULT_MAX_ITEMS);
             let mut remote = context
                 .control
                 .run(
@@ -212,7 +206,6 @@ impl StorageProvider for FtpProvider {
         context: &OperationContext<'_>,
     ) -> StorageResult<ObjectMetadata> {
         let outcome = async {
-            validate_key(&request.key)?;
             let mut remote = context
                 .control
                 .run(
@@ -235,7 +228,6 @@ impl StorageProvider for FtpProvider {
         context: &OperationContext<'_>,
     ) -> StorageResult<TransferResult> {
         let outcome = async {
-            validate_key(&request.key)?;
             let mut remote = context
                 .control
                 .run(
@@ -308,7 +300,6 @@ impl StorageProvider for FtpProvider {
         context: &OperationContext<'_>,
     ) -> StorageResult<DeleteResult> {
         let outcome = async {
-            validate_key(&request.key)?;
             let mut remote = context
                 .control
                 .run(

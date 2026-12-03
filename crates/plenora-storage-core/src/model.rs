@@ -246,6 +246,38 @@ pub struct PutRequest {
     pub metadata: BTreeMap<String, String>,
 }
 
+impl PutRequest {
+    /// Enforces the metadata bounds of `plenora-storage-put-input-v1` once, in
+    /// the engine: at most 64 entries, names of at most 128 and values of at most
+    /// 2 048 code points, a content type of at most 255 code points that names a
+    /// media type. Adapters receive admitted metadata.
+    ///
+    /// # Errors
+    /// Returns invalid-configuration `OBJECT_METADATA_TOO_LARGE` or `CONTENT_TYPE_INVALID`.
+    pub fn validate_metadata(&self) -> StorageResult<()> {
+        if self.metadata.len() > 64
+            || self
+                .metadata
+                .iter()
+                .any(|(key, value)| code_points(key) > 128 || code_points(value) > 2_048)
+        {
+            return Err(StorageError::invalid_configuration(
+                "OBJECT_METADATA_TOO_LARGE",
+                "object metadata exceeds public bounds",
+            ));
+        }
+        if self.content_type.as_ref().is_some_and(|content_type| {
+            code_points(content_type) > 255 || !is_media_type(content_type)
+        }) {
+            return Err(StorageError::invalid_configuration(
+                "CONTENT_TYPE_INVALID",
+                "object content type is invalid",
+            ));
+        }
+        Ok(())
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 /// Delete one normalized object key with an explicit missing-object policy.
@@ -597,6 +629,42 @@ pub fn validate_object_prefix(prefix: &str) -> StorageResult<()> {
     }
 }
 
+/// Default page size when a list request does not bound it.
+pub const LIST_DEFAULT_MAX_ITEMS: usize = 1_000;
+
+/// Admits a list page size once, against the engine policy; every adapter
+/// receives the admitted bound in `ProviderListRequest::max_items`.
+///
+/// # Errors
+/// Returns resource-limit (`LIST_LIMIT_INVALID`) for zero or above `max_list_items`.
+pub fn admit_list_limit(
+    max_items: Option<usize>,
+    policy: &crate::EngineConfig,
+) -> StorageResult<usize> {
+    let limit = max_items.unwrap_or(LIST_DEFAULT_MAX_ITEMS);
+    if limit == 0 || limit > policy.max_list_items {
+        return Err(StorageError::new(
+            crate::ErrorCategory::ResourceLimit,
+            crate::ErrorPhase::Validate,
+            crate::RemoteEffect::None,
+            crate::RetryDisposition::Never,
+            "LIST_LIMIT_INVALID",
+            "list max_items is zero or exceeds the engine policy",
+        ));
+    }
+    Ok(limit)
+}
+
+/// A remote root directory as the SFTP and FTP contracts bound it: 1 to 4 096
+/// code points, forward slashes only, no NUL and no parent segment.
+#[must_use]
+pub fn is_remote_root(root: &str) -> bool {
+    (1..=4_096).contains(&code_points(root))
+        && !root.contains('\\')
+        && !root.contains('\0')
+        && !root.split('/').any(|part| part == "..")
+}
+
 /// True when `key` lies under `prefix`.
 ///
 /// A prefix selects whole path segments. This is the only semantics every
@@ -715,6 +783,31 @@ pub struct TransferResult {
     #[serde(deserialize_with = "required_nullable")]
     /// Optional opaque provider object version identifier, distinct from a checksum.
     pub version: Option<String>,
+}
+
+impl TransferResult {
+    /// A transfer of `bytes_transferred` bytes whose SHA-256 is `digest`, without
+    /// provider etag or version. Shared by every adapter that streams through a digest.
+    #[must_use]
+    pub fn sha256(key: String, bytes_transferred: u64, digest: sha2::Sha256) -> Self {
+        use sha2::Digest as _;
+        let value = hex::encode(digest.finalize());
+        Self {
+            key,
+            bytes_transferred,
+            artifact: ArtifactMetadata {
+                content_type: None,
+                size: Some(bytes_transferred),
+                sha256: Some(value.clone()),
+            },
+            checksum: IntegrityMetadata {
+                algorithm: "sha256".to_owned(),
+                value,
+            },
+            etag: None,
+            version: None,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]

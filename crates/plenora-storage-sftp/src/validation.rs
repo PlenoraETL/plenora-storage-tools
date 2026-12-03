@@ -3,36 +3,34 @@
 use super::{
     ErrorCategory, ErrorPhase, PROVIDER_ID, ProviderConnection, PublicationPolicy, PutRequest,
     RemoteEffect, RetryDisposition, SftpConnectionConfig, StorageError, StorageResult,
-    configuration_error, validate_object_key, validate_object_prefix,
+    configuration_error, validate_object_key,
 };
+use plenora_storage_core::is_remote_root;
 
+/// Deserializes an admitted connection; the schema bounds are checked once by
+/// `validate_config`, from `validate_connection`.
 pub fn parse_config(connection: &ProviderConnection) -> StorageResult<SftpConnectionConfig> {
-    let config: SftpConnectionConfig =
-        serde_json::from_value(connection.config.clone()).map_err(|_| configuration_error())?;
-    // Serde alone accepts values that `plenora-storage-sftp-connection-v1`
-    // rejects, so the schema bounds are enforced here as well.
-    // Lengths are counted in code points, as JSON Schema `maxLength` does.
+    serde_json::from_value(connection.config.clone()).map_err(|_| configuration_error())
+}
+
+/// Serde alone accepts values that `plenora-storage-sftp-connection-v1` rejects,
+/// so the schema bounds are enforced here as well. Lengths are counted in code
+/// points, as JSON Schema `maxLength` does.
+pub fn validate_config(config: &SftpConnectionConfig) -> StorageResult<()> {
     let valid = (1..=253).contains(&config.host.chars().count())
         && !config.host.contains(char::is_whitespace)
         && !config.host.contains('\0')
         && config.port > 0
-        && is_valid_root(&config.root)
+        && is_remote_root(&config.root)
         && config
             .host_key_sha256
             .as_ref()
             .is_none_or(|value| is_ssh_sha256_fingerprint(value));
     if valid {
-        Ok(config)
+        Ok(())
     } else {
         Err(configuration_error())
     }
-}
-
-pub fn is_valid_root(root: &str) -> bool {
-    (1..=4_096).contains(&root.chars().count())
-        && !root.contains('\\')
-        && !root.contains('\0')
-        && !root.split('/').any(|part| part == "..")
 }
 
 /// Matches the `host_key_sha256` pattern of the SFTP connection contract. It is
@@ -49,12 +47,10 @@ pub fn is_ssh_sha256_fingerprint(value: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'+' | b'/'))
 }
 
+/// A server-supplied name must be a public key, or the listing fails closed:
+/// request keys arrive already admitted by the engine.
 pub fn validate_key(key: &str) -> StorageResult<()> {
     validate_object_key(key).map_err(|error| error.with_provider(PROVIDER_ID))
-}
-
-pub fn validate_prefix(prefix: &str) -> StorageResult<()> {
-    validate_object_prefix(prefix).map_err(|error| error.with_provider(PROVIDER_ID))
 }
 
 pub fn validate_file_metadata(request: &PutRequest) -> StorageResult<()> {

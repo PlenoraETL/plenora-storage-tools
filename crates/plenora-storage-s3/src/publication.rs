@@ -7,7 +7,7 @@ use super::{
     PutOptions, PutRequest, RemoteEffect, RetryDisposition, S3Provider, Sha256, StorageError,
     StorageResult, TransferResult, WriteMultipart, abort_multipart, buffered_put_limit_error,
     committed_verification_error, map_store_error, public_metadata, put_attributes, required_path,
-    sha256_metadata, transfer_limit_error, validate_metadata,
+    sha256_metadata, transfer_limit_error,
 };
 
 #[allow(
@@ -27,7 +27,6 @@ pub async fn put(
     {
         return Err(transfer_limit_error());
     }
-    validate_metadata(request)?;
     let path = required_path(&request.key)?;
     let store = provider.connect(connection, context).await?;
     if !request.overwrite {

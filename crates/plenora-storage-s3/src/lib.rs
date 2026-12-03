@@ -18,7 +18,7 @@ use errors::{
 };
 use transfer::{abort_multipart, public_metadata, put_attributes, sha256_metadata};
 use validation::{
-    optional_prefix_path, parse_config, required_path, validate_endpoint, validate_metadata,
+    optional_prefix_path, parse_config, required_path, validate_config, validate_endpoint,
 };
 
 mod list_validation;
@@ -48,7 +48,6 @@ use plenora_storage_core::{
     ProviderCapabilities, ProviderConnection, ProviderListRequest, ProviderListResult, PutRequest,
     RemoteEffect, RetryDisposition, StatRequest, StorageError, StorageProvider, StorageResult,
     TestResult, TransferResult, resolve_network_target, validate_object_key,
-    validate_object_prefix,
 };
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
@@ -112,7 +111,7 @@ impl S3Provider {
         context: &OperationContext<'_>,
     ) -> StorageResult<AmazonS3> {
         let config = parse_config(connection)?;
-        let url = validate_endpoint(&config.endpoint, context)?;
+        let url = Url::parse(&config.endpoint).map_err(|_| configuration_error())?;
         let pinned = self.pinned_addresses(&url, &config, context).await?;
         let credential = self
             .credentials

@@ -1,30 +1,34 @@
 //! Configuration, key and publication preconditions checked before mutation.
 
 use super::{
-    OperationContext, PROVIDER_ID, Path, ProviderConnection, PutRequest, S3ConnectionConfig,
-    StorageError, StorageResult, Url, configuration_error, validate_object_key,
-    validate_object_prefix,
+    PROVIDER_ID, Path, ProviderConnection, S3ConnectionConfig, StorageError, StorageResult, Url,
+    configuration_error,
 };
+use plenora_storage_core::EngineConfig;
 
+/// Deserializes an admitted connection; the schema bounds are checked once by
+/// `validate_config`, from `validate_connection`.
 pub fn parse_config(connection: &ProviderConnection) -> StorageResult<S3ConnectionConfig> {
-    let config: S3ConnectionConfig =
-        serde_json::from_value(connection.config.clone()).map_err(|_| configuration_error())?;
-    // Serde alone accepts values that `plenora-storage-s3-connection-v1`
-    // rejects, so the schema bounds are enforced here as well.
-    // Lengths are counted in code points, as JSON Schema `maxLength` does.
+    serde_json::from_value(connection.config.clone()).map_err(|_| configuration_error())
+}
+
+/// Serde alone accepts values that `plenora-storage-s3-connection-v1` rejects,
+/// so the schema bounds are enforced here as well. Lengths are counted in code
+/// points, as JSON Schema `maxLength` does.
+pub fn validate_config(config: &S3ConnectionConfig) -> StorageResult<()> {
     let valid = (1..=2_048).contains(&config.endpoint.chars().count())
         && (1..=255).contains(&config.bucket.chars().count())
         && !config.bucket.chars().any(char::is_whitespace)
         && (1..=128).contains(&config.region.chars().count())
         && !config.region.chars().any(char::is_whitespace);
     if valid {
-        Ok(config)
+        Ok(())
     } else {
         Err(configuration_error())
     }
 }
 
-pub fn validate_endpoint(endpoint: &str, context: &OperationContext<'_>) -> StorageResult<Url> {
+pub fn validate_endpoint(endpoint: &str, policy: &EngineConfig) -> StorageResult<Url> {
     let url = Url::parse(endpoint).map_err(|_| {
         StorageError::invalid_configuration("S3_ENDPOINT_INVALID", "S3 endpoint URL is invalid")
             .with_provider(PROVIDER_ID)
@@ -38,7 +42,7 @@ pub fn validate_endpoint(endpoint: &str, context: &OperationContext<'_>) -> Stor
     }
     match url.scheme() {
         "https" => {}
-        "http" if context.policy.allow_insecure_http => {}
+        "http" if policy.allow_insecure_http => {}
         "http" => {
             return Err(StorageError::invalid_configuration(
                 "INSECURE_HTTP_FORBIDDEN",
@@ -64,8 +68,8 @@ pub fn validate_endpoint(endpoint: &str, context: &OperationContext<'_>) -> Stor
     Ok(url)
 }
 
+/// The object-store path of an admitted key.
 pub fn required_path(value: &str) -> StorageResult<Path> {
-    validate_object_key(value).map_err(|error| error.with_provider(PROVIDER_ID))?;
     Path::parse(value).map_err(|_| {
         StorageError::invalid_configuration(
             "OBJECT_KEY_INVALID",
@@ -81,7 +85,6 @@ pub fn optional_prefix_path(value: Option<&str>) -> StorageResult<Option<Path>> 
     let Some(prefix) = value else {
         return Ok(None);
     };
-    validate_object_prefix(prefix).map_err(|error| error.with_provider(PROVIDER_ID))?;
     if prefix.is_empty() {
         return Ok(None);
     }
@@ -92,28 +95,4 @@ pub fn optional_prefix_path(value: Option<&str>) -> StorageResult<Option<Path>> 
         )
         .with_provider(PROVIDER_ID)
     })
-}
-
-pub fn validate_metadata(request: &PutRequest) -> StorageResult<()> {
-    // Lengths are counted in code points, as JSON Schema `maxLength` does.
-    if request.metadata.len() > 64
-        || request
-            .metadata
-            .iter()
-            .any(|(key, value)| key.chars().count() > 128 || value.chars().count() > 2_048)
-    {
-        return Err(StorageError::invalid_configuration(
-            "OBJECT_METADATA_TOO_LARGE",
-            "object metadata exceeds public bounds",
-        ));
-    }
-    if request.content_type.as_ref().is_some_and(|content_type| {
-        content_type.chars().count() > 255 || !content_type.contains('/')
-    }) {
-        return Err(StorageError::invalid_configuration(
-            "CONTENT_TYPE_INVALID",
-            "object content type is invalid",
-        ));
-    }
-    Ok(())
 }

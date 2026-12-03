@@ -17,6 +17,12 @@ pub struct OperationContext<'a> {
 
 /// Adapter contract shared by Rust, CLI and Python operations.
 ///
+/// The engine is the single admission point: it validates the connection
+/// envelope and contract, object keys and prefixes, the list page bound and the
+/// put metadata before dispatching. Adapters receive admitted input and do not
+/// repeat these checks; they validate only what is theirs (provider
+/// configuration, publication policy support, remote names that must fail closed).
+///
 /// Capabilities describe proven behavior. Implementations must reject unsupported
 /// publication policies before effects, preserve caller controls, and return
 /// redacted errors with the provable remote effect. Neither the engine nor an
@@ -30,17 +36,18 @@ pub trait StorageProvider: Send + Sync {
     /// Describe only supported operations and enforceable backend guarantees.
     fn capabilities(&self) -> ProviderCapabilities;
 
-    /// Performs local provider admission before a caller opens an artifact sink.
-    /// Implementations must not resolve credentials or perform network I/O here.
+    /// Checks the provider-specific configuration against the engine policy,
+    /// once per operation, after the engine validated the connection envelope and
+    /// contract. Implementations must not resolve credentials or perform network I/O here.
     ///
     /// # Errors
     /// Returns a configuration or policy error before credential resolution, network I/O or artifact opening.
     fn validate_connection(
         &self,
-        connection: &ProviderConnection,
+        _connection: &ProviderConnection,
         _policy: &EngineConfig,
     ) -> StorageResult<()> {
-        connection.validate()
+        Ok(())
     }
 
     /// Probe the admitted connection without writing an object.

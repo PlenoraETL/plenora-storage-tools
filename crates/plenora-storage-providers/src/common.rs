@@ -7,12 +7,11 @@ use std::{collections::BTreeMap, marker::PhantomData, sync::Arc};
 use async_trait::async_trait;
 use bytes::Bytes;
 use plenora_storage_core::{
-    ArtifactMetadata, CopyRequest, CredentialResolver, DeleteRequest, DeleteResult, EngineConfig,
-    ErrorCategory, ErrorPhase, GetRequest, IntegrityMetadata, ObjectMetadata, OperationContext,
-    ProviderCapabilities, ProviderConnection, ProviderListRequest, ProviderListResult,
-    PublicationPolicy, PutRequest, RemoteEffect, RetryDisposition, StatRequest, StorageError,
-    StorageProvider, StorageResult, TestResult, TransferResult, key_matches_prefix,
-    validate_object_key, validate_object_prefix,
+    CopyRequest, CredentialResolver, DeleteRequest, DeleteResult, EngineConfig, ErrorCategory,
+    ErrorPhase, GetRequest, ObjectMetadata, OperationContext, ProviderCapabilities,
+    ProviderConnection, ProviderListRequest, ProviderListResult, PublicationPolicy, PutRequest,
+    RemoteEffect, RetryDisposition, StatRequest, StorageError, StorageProvider, StorageResult,
+    TestResult, TransferResult, key_matches_prefix, validate_object_key,
 };
 use serde::de::DeserializeOwned;
 use sha2::{Digest, Sha256};
@@ -125,7 +124,6 @@ impl<F: ProviderFactory> Provider<F> {
         connection: &ProviderConnection,
         context: &OperationContext<'_>,
     ) -> StorageResult<Box<dyn Backend>> {
-        self.validate_connection(connection, context.policy)?;
         context
             .control
             .run(
@@ -142,7 +140,6 @@ impl<F: ProviderFactory> Provider<F> {
         request: &PutRequest,
         context: &OperationContext<'_>,
     ) -> StorageResult<()> {
-        validate_object_key(&request.key)?;
         if request.publication_policy == PublicationPolicy::AtomicRequired && !F::ATOMIC {
             return Err(StorageError::unsupported(
                 "this provider cannot guarantee atomic publication",
@@ -152,22 +149,6 @@ impl<F: ProviderFactory> Provider<F> {
             return Err(StorageError::unsupported(
                 "this provider does not persist content type or custom metadata",
             ));
-        }
-        ArtifactMetadata {
-            content_type: request.content_type.clone(),
-            ..ArtifactMetadata::default()
-        }
-        .validate()?;
-        if request.metadata.len() > 32
-            || request.metadata.iter().any(|(k, v)| {
-                k.is_empty()
-                    || k.len() > 128
-                    || v.len() > 1024
-                    || k.chars().any(char::is_control)
-                    || v.chars().any(char::is_control)
-            })
-        {
-            return Err(invalid("PUT_METADATA_INVALID"));
         }
         if request.content_length.is_some_and(|count| {
             count
@@ -216,22 +197,7 @@ pub fn metadata(key: &str, size: u64) -> ObjectMetadata {
     }
 }
 fn transfer(key: &str, size: u64, digest: Sha256) -> TransferResult {
-    let hash = hex::encode(digest.finalize());
-    TransferResult {
-        key: key.to_owned(),
-        bytes_transferred: size,
-        checksum: IntegrityMetadata {
-            algorithm: "sha256".to_owned(),
-            value: hash.clone(),
-        },
-        artifact: ArtifactMetadata {
-            content_type: None,
-            size: Some(size),
-            sha256: Some(hash),
-        },
-        etag: None,
-        version: None,
-    }
+    TransferResult::sha256(key.to_owned(), size, digest)
 }
 pub fn io_error(error: &std::io::Error, phase: ErrorPhase, mutating: bool) -> StorageError {
     let category = match error.kind() {

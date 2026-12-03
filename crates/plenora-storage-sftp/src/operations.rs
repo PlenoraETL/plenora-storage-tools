@@ -6,10 +6,11 @@ use super::{
     PROVIDER_ID, ProviderCapabilities, ProviderConnection, ProviderListRequest, ProviderListResult,
     PutRequest, SftpProvider, StatRequest, StorageError, StorageProvider, StorageResult,
     TestResult, TransferResult, async_trait, copy_with_control, directory_may_contain,
-    key_matches_prefix, list_limit, map_sftp_error, map_ssh_connect_error, open_raw_session,
-    parse_config, public_metadata, relative_key, remote_path, scan_directory, transfer_io_error,
-    transfer_result, validate_key, validate_prefix,
+    key_matches_prefix, map_sftp_error, map_ssh_connect_error, open_raw_session, parse_config,
+    public_metadata, relative_key, remote_path, scan_directory, transfer_io_error, transfer_result,
+    validate_config, validate_key,
 };
+use plenora_storage_core::LIST_DEFAULT_MAX_ITEMS;
 
 #[async_trait]
 impl StorageProvider for SftpProvider {
@@ -19,6 +20,7 @@ impl StorageProvider for SftpProvider {
         policy: &plenora_storage_core::EngineConfig,
     ) -> StorageResult<()> {
         let config = parse_config(connection)?;
+        validate_config(&config)?;
         if config.host_key_sha256.is_none() && !policy.allow_unverified_ssh {
             return Err(StorageError::invalid_configuration(
                 "SFTP_HOST_KEY_REQUIRED",
@@ -107,11 +109,7 @@ impl StorageProvider for SftpProvider {
         request: &ProviderListRequest,
         context: &OperationContext<'_>,
     ) -> StorageResult<ProviderListResult> {
-        let limit = list_limit(request, context)?;
-        validate_prefix(request.prefix.as_deref().unwrap_or_default())?;
-        if let Some(start_after) = request.start_after.as_deref() {
-            validate_key(start_after)?;
-        }
+        let limit = request.max_items.unwrap_or(LIST_DEFAULT_MAX_ITEMS);
         let prefix = request.prefix.as_deref().unwrap_or_default();
         // The high-level read_dir collects every batch before returning. A
         // raw session lets us enforce the scan budget between READDIR responses.
@@ -195,7 +193,6 @@ impl StorageProvider for SftpProvider {
         request: &StatRequest,
         context: &OperationContext<'_>,
     ) -> StorageResult<ObjectMetadata> {
-        validate_key(&request.key)?;
         let remote = context
             .control
             .run(
@@ -229,7 +226,6 @@ impl StorageProvider for SftpProvider {
         sink: &mut (dyn AsyncWrite + Send + Unpin),
         context: &OperationContext<'_>,
     ) -> StorageResult<TransferResult> {
-        validate_key(&request.key)?;
         let remote = context
             .control
             .run(
@@ -294,7 +290,6 @@ impl StorageProvider for SftpProvider {
         request: &DeleteRequest,
         context: &OperationContext<'_>,
     ) -> StorageResult<DeleteResult> {
-        validate_key(&request.key)?;
         let remote = context
             .control
             .run(

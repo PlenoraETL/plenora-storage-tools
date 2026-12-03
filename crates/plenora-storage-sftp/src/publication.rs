@@ -7,7 +7,7 @@ use super::{
     committed_verification_error, copy_with_control, discard_staged_object,
     ensure_parent_directories, flush_error, map_exclusive_open_error, map_sftp_error,
     mutation_stream_error, public_metadata, remote_path, temporary_path, transfer_limit_error,
-    transfer_result, validate_file_metadata, validate_key, validate_sftp_publication,
+    transfer_result, validate_file_metadata, validate_sftp_publication,
 };
 
 #[allow(
@@ -33,7 +33,6 @@ pub async fn put(
         }
         let atomic_publish =
             validate_sftp_publication(connection, request.overwrite, request.publication_policy)?;
-        validate_key(&request.key)?;
         validate_file_metadata(request)?;
         let remote = context
             .control
@@ -166,8 +165,6 @@ pub async fn copy(
     let result = async {
         let atomic_publish =
             validate_sftp_publication(connection, request.overwrite, request.publication_policy)?;
-        validate_key(&request.source_key)?;
-        validate_key(&request.destination_key)?;
         // A provider-copy would open the destination for truncation while the
         // source is still open, destroying the object being copied.
         if request.source_key == request.destination_key {
