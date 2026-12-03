@@ -209,7 +209,6 @@ class PackageGuardTests(GitSnapshotTestCase):
     def test_each_distribution_has_a_bidirectional_inventory(self):
         cases = [
             ('source', 'plenora-storage-1.2.3-source.tar.gz', 'plenora-storage-1.2.3/'),
-            ('qualification', 'plenora-storage-1.2.3-qualification.tar.gz', '1.2.3/'),
             ('contracts', 'plenora-storage-contracts-1.2.3.tar.gz', ''),
             ('cli-windows', 'plenora-storage-1.2.3-x86_64-pc-windows-msvc.zip', ''),
             ('cli-linux', 'plenora-storage-1.2.3-x86_64-unknown-linux-gnu.tar.gz', ''),
@@ -223,11 +222,6 @@ class PackageGuardTests(GitSnapshotTestCase):
                 for files in (good[:1], good+[(prefix+'extra', b'extra')]):
                     with self.assertRaises(ValueError):
                         gate.scan(archive(files, kind in {'cli-windows', 'wheel-windows', 'wheel-linux'}), name)
-
-    def test_prerelease_qualification_uses_python_version(self):
-        name = 'plenora-storage-1.2.3-rc.1-qualification.tar.gz'
-        with patch.object(gate, 'registry', return_value={'qualification': ['artifact-{python_version}']}), patch.object(gate, 'classify_member'):
-            gate.scan(archive([('1.2.3-rc.1/artifact-1.2.3rc1', b'safe')]), name)
 
     def test_undeclared_python_distribution_is_rejected(self):
         with self.assertRaises(ValueError):
@@ -398,21 +392,6 @@ class PackageGuardTests(GitSnapshotTestCase):
                 gate.scan(nested, name, rule=binary_rule(nested))
             gate.scan(nested, name, rule=binary_rule(nested, {'format': 'gzip', 'distribution': True}))
 
-    def test_standalone_release_members_use_exact_rules(self):
-        import tempfile
-        with tempfile.TemporaryDirectory() as temporary:
-            path = Path(temporary) / 'README.md'
-            path.write_bytes(source_fixture('source', 'README.md'))
-            policy = {'qualification': ['README.md'], 'public-documents': [],
-                      'member_rules': {'qualification': {'README.md': binary_rule(path.read_bytes())}}}
-            with patch.object(gate, 'registry', return_value=policy):
-                gate.verify_distribution(path, member='README.md')
-                with self.assertRaisesRegex(ValueError, 'undeclared'):
-                    gate.verify_distribution(path)
-                path.write_bytes(b'changed')
-                with self.assertRaisesRegex(ValueError, 'digest'):
-                    gate.verify_distribution(path, member='README.md')
-
     def test_two_level_container_does_not_hide_unknown_binary(self):
         inner = archive([('readme', b'unknown\x00format')], True)
         outer = archive([('nested', inner)], True)
@@ -456,7 +435,6 @@ class BuildOutputTests(GitSnapshotTestCase):
             kind, name, fmt, library = native
             if name is None:
                 continue
-            context = kind if kind == 'qualification' else context
             data = self.native('x86_64-unknown-linux-gnu' if fmt == 'elf' else 'x86_64-pc-windows-msvc', library)
             with self.subTest(context=context, name=name):
                 for candidate in (data, data + b'another build'):
@@ -577,7 +555,6 @@ class BuildOutputTests(GitSnapshotTestCase):
             kind, name, fmt, library = native
             if name is None:
                 continue
-            context = kind if kind == 'qualification' else context
             for payload in payloads:
                 data = self.native('x86_64-unknown-linux-gnu' if fmt == 'elf' else 'x86_64-pc-windows-msvc', library) + payload
                 # Declared non-detection, not evidence of a safe build.
@@ -663,7 +640,7 @@ class ContainerCoverageTests(GitSnapshotTestCase):
         from fuzz_parsers import synthetic_ccache
         cache = synthetic_ccache(0x0504)[:48]
         for context, native in gate.NATIVE_DISTRIBUTIONS.items():
-            if context.startswith('qualification') or context == '.crate':
+            if context == '.crate':
                 continue
             target = 'x86_64-unknown-linux-gnu' if native[2] == 'elf' else 'x86_64-pc-windows-msvc'
             wheel = context.startswith('cp')

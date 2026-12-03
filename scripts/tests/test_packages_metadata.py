@@ -109,10 +109,8 @@ class CanonicalRuleRegressionTests(GitSnapshotTestCase):
             good = b'original text'
             rule = binary_rule(good)
             crate = 'plenora-example'
-            policy = {'source': [spelling], 'qualification': [spelling],
-                      'public-documents': [spelling], 'crates': {crate: [spelling]},
-                      'member_rules': {kind: {canonical: rule} for kind in
-                                       ('source', 'qualification', 'public-documents', 'crates/' + crate)}}
+            policy = {'source': [spelling], 'crates': {crate: [spelling]},
+                      'member_rules': {kind: {canonical: rule} for kind in ('source', 'crates/' + crate)}}
             with tempfile.TemporaryDirectory() as temporary, patch.object(gate, 'registry', return_value=policy), patch.object(gate, 'tracked_paths', return_value={gate.normalize_path(spelling): spelling, gate.normalize_path('crates/plenora-example/' + spelling): 'crates/plenora-example/' + spelling}), patch.object(gate, 'checkout_source_bytes', return_value=good):
                 path = Path(temporary) / spelling
                 for data in (good, b'changed text'):
@@ -120,9 +118,7 @@ class CanonicalRuleRegressionTests(GitSnapshotTestCase):
                     packed = archive([('plenora-example-1.2.3/' + spelling, data)])
                     crate_path = Path(temporary) / 'plenora-example-1.2.3.crate'
                     crate_path.write_bytes(packed)
-                    checks = [lambda: gate.verify_distribution(path),
-                              lambda: gate.verify_distribution(path, member=canonical),
-                              lambda: gate.scan_entries([(spelling, data)], {canonical: rule}, 0),
+                    checks = [lambda: gate.scan_entries([(spelling, data)], {canonical: rule}, 0),
                               lambda: gate.scan_distribution(packed, crate_path.name),
                               lambda: gate.verify_distribution(crate_path),
                               lambda: gate.check_crate(crate_path, crate, '1.2.3'),
@@ -139,13 +135,13 @@ class CanonicalRuleRegressionTests(GitSnapshotTestCase):
 
     def test_template_rules_are_preserved_and_expansion_collisions_rejected(self):
         rule = binary_rule(b'safe')
-        policy = {'qualification': ['file-{version}'],
-                  'member_rules': {'qualification': {'FILE-{version}': rule}}}
-        self.assertIs(gate.path_lookup(gate.member_rules(policy, 'qualification'), 'file-{version}'), rule)
-        self.assertIs(gate.path_lookup(gate.member_rules(policy, 'qualification', '1.2.3'), 'FILE-1.2.3'), rule)
-        policy['qualification'].append('file-1.2.3')
+        policy = {'source': ['file-{version}'],
+                  'member_rules': {'source': {'FILE-{version}': rule}}}
+        self.assertIs(gate.path_lookup(gate.member_rules(policy, 'source'), 'file-{version}'), rule)
+        self.assertIs(gate.path_lookup(gate.member_rules(policy, 'source', '1.2.3'), 'FILE-1.2.3'), rule)
+        policy['source'].append('file-1.2.3')
         with self.assertRaises(ValueError):
-            gate.member_rules(policy, 'qualification', '1.2.3')
+            gate.member_rules(policy, 'source', '1.2.3')
 
 
     def test_lookup_missing_and_colliding_keys_fail_closed(self):

@@ -25,7 +25,7 @@ import tarfile
 import zipfile
 from contextvars import ContextVar
 from functools import wraps
-from package_generated import GENERATED_MEMBERS, GENERATED_CONTAINERS
+from package_generated import GENERATED_MEMBERS
 
 from versioning import parse_version, workspace_version
 
@@ -84,13 +84,11 @@ NATIVE_DISTRIBUTIONS = {
     'cp314-abi3-win_amd64': ('wheel-windows', 'plenora_storage/_native.pyd', 'pe', True),
     'cp314-abi3-manylinux_2_34_x86_64': ('wheel-linux', 'plenora_storage/_native.abi3.so', 'elf', True),
     'cp314-abi3-manylinux_2_39_x86_64': ('wheel-linux', 'plenora_storage/_native.abi3.so', 'elf', True),
-    'qualification-linux': ('qualification', 'x86_64-unknown-linux-gnu/plenora-storage', 'elf', False),
-    'qualification-windows': ('qualification', 'x86_64-pc-windows-msvc/plenora-storage.exe', 'pe', False),
     '.crate': (None, None, None, None),
 }
 
 
-def member_rules(policy, kind, version=None, python_version=None):
+def member_rules(policy, kind, version=None):
     """Materialize every declared member, then overlay reviewed supplements."""
     names = (path_lookup(path_lookup(policy, 'crates'), kind[7:])
              if normalize_path(kind).startswith('crates/') else path_lookup(policy, kind))
@@ -107,7 +105,6 @@ def member_rules(policy, kind, version=None, python_version=None):
                 actual = path_lookup({n: n for n in names}, name)
                 rules[actual] = rule
     names = [n.replace('{version}', version) if version is not None else n for n in rules]
-    names = [n.replace('{python_version}', python_version) if python_version is not None else n for n in names]
     inventory(names)
     return dict(zip(names, rules.values()))
 
@@ -116,10 +113,7 @@ def native_member(distribution, name):
     if not distribution or not name:
         return None
     distribution = normalize_path(distribution)
-    if distribution == 'qualification':
-        candidates = {item[1]: item for item in NATIVE_DISTRIBUTIONS.values()
-                      if item[0] == distribution}
-    elif distribution in inventory(NATIVE_DISTRIBUTIONS):
+    if distribution in inventory(NATIVE_DISTRIBUTIONS):
         item = path_lookup(NATIVE_DISTRIBUTIONS, distribution)
         candidates = {item[1]: item} if item[1] else {}
     else:
@@ -146,8 +140,7 @@ def repository_path(distribution, name):
         if name.endswith('.dist-info/licenses/license'):
             return 'license'
         return None  # Generated wheel metadata.
-    if distribution in {'source', 'sdist', 'cli-linux', 'cli-windows', 'contracts',
-                        'qualification', 'public-documents'}:
+    if distribution in {'source', 'sdist', 'cli-linux', 'cli-windows', 'contracts'}:
         return name
     return None
 
@@ -160,8 +153,7 @@ def generated_member(distribution, name, table=GENERATED_MEMBERS):
             else distribution)
     for template in table.get(kind, ()):
         pattern = re.escape(normalize_path(template))
-        for token in ('version', 'python_version'):
-            pattern = pattern.replace(re.escape('{' + token + '}'), r'[0-9]+\.[0-9]+\.[0-9]+(?:[a-z0-9.-]+)?')
+        pattern = pattern.replace(re.escape('{version}'), r'[0-9]+\.[0-9]+\.[0-9]+(?:[a-z0-9.-]+)?')
         if re.fullmatch(pattern, normalize_path(name)):
             return True
     return False
@@ -276,7 +268,6 @@ def distribution_policy(name):
     kind = None
     prefix = ''
     version = ''
-    python_version = ''
     if name.endswith('.crate'):
         match = re.fullmatch(r'(plenora-[a-z0-9-]+)-(\d+\.\d+\.\d+(?:-[a-z0-9.]+)?)\.crate', name)
         if not match or normalize_path(match[1]) not in inventory(path_lookup(policy, 'crates')):
@@ -293,14 +284,14 @@ def distribution_policy(name):
         version = match[1]
         kind = path_lookup(tags, match[2])
     elif name.startswith('plenora-storage-') and name.endswith(('.tar.gz', '.zip')):
-        match = re.fullmatch(r'plenora-storage-(\d+\.\d+\.\d+(?:-[a-z0-9.]+)?)-(source|qualification|x86_64-pc-windows-msvc|x86_64-unknown-linux-gnu)\.(?:tar.gz|zip)', name)
+        match = re.fullmatch(r'plenora-storage-(\d+\.\d+\.\d+(?:-[a-z0-9.]+)?)-(source|x86_64-pc-windows-msvc|x86_64-unknown-linux-gnu)\.(?:tar.gz|zip)', name)
         if match:
             version, variant = match.groups()
             if name.endswith('.zip') != (variant == 'x86_64-pc-windows-msvc'):
                 raise ValueError('unknown distribution archive format')
-            kind = {'source': 'source', 'qualification': 'qualification',
-                    'x86_64-pc-windows-msvc': 'cli-windows', 'x86_64-unknown-linux-gnu': 'cli-linux'}[variant]
-            prefix = f'plenora-storage-{version}/' if variant == 'source' else f'{version}/' if variant == 'qualification' else ''
+            kind = {'source': 'source', 'x86_64-pc-windows-msvc': 'cli-windows',
+                    'x86_64-unknown-linux-gnu': 'cli-linux'}[variant]
+            prefix = f'plenora-storage-{version}/' if variant == 'source' else ''
         else:
             match = re.fullmatch(r'plenora-storage-contracts-(.+)\.tar.gz', name)
             if not match:
@@ -310,23 +301,13 @@ def distribution_policy(name):
         raise ValueError('Python sdist distribution is not declared')
     else:
         raise ValueError('unknown distribution archive')
-    python_version = parse_version(version).python if kind == 'qualification' else version
-    return kind, prefix, member_rules(policy, kind, version, python_version)
+    return kind, prefix, member_rules(policy, kind, version)
 
 
-def verify_distribution(path, member=None):
+def verify_distribution(path):
+    """Exact inventory and recursive content scan of one published archive."""
     path = Path(path)
-    if member is None and path.name.endswith(('.crate', '.whl', '.tar.gz', '.zip')):
-        return scan_distribution(path.read_bytes(), path.name)
-    policy = registry()
-    version = workspace_version().native
-    kind = 'qualification' if member is not None else 'public-documents'
-    expected = member_rules(policy, kind, version, parse_version(version).python)
-    name = member if member is not None else path.name
-    if normalize_path(name) not in inventory(expected):
-        raise ValueError('undeclared standalone distribution member')
-    rule = path_lookup(expected, name)
-    classify_member(path.read_bytes(), name, rule=rule, distribution=kind)
+    return scan_distribution(path.read_bytes(), path.name)
 
 
 @repository_snapshot
@@ -361,7 +342,7 @@ def classify_member(data, name='', depth=0, rule=None, distribution='', *, _trac
         check_native(data, native)
     else:
         recursive = rule.get('container', {}).get('distribution') is True
-        if distribution and recursive and not generated_member(distribution, name, GENERATED_CONTAINERS):
+        if distribution and recursive:
             raise ValueError('undeclared generated distribution container')
         generated = generated_member(distribution, name) if name else False
         if generated:

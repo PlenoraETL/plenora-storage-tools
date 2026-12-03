@@ -21,8 +21,6 @@ GENERATED_MEMBERS = {
     ),
 }
 
-# Generated archives are allowed only at these exact distribution members.
-GENERATED_CONTAINERS = {}
 
 
 def cargo_reference():

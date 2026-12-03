@@ -2,6 +2,17 @@
 
 ## 4.1.0 — Non rilasciata
 
+- Lotto libreria (raccolta in C:/pg/piani/st-rest-raccolta-libreria-03-12.md). Un solo punto di
+  ammissione: l'engine valida una volta connessione e contratto, chiavi e prefissi, il limite di
+  pagina (`LIST_LIMIT_INVALID`, prima `TRANSFER_OR_LIST_LIMIT_EXCEEDED` nei provider locali e
+  cloud) e i metadati del put con i limiti del contratto (`OBJECT_METADATA_TOO_LARGE`,
+  `CONTENT_TYPE_INVALID`, prima `PUT_METADATA_INVALID` con limiti 32/128/1024 nei provider locali
+  e cloud); i provider ricevono input ammesso e non lo rivalidano, `validate_connection` applica
+  una volta i limiti dello schema e non viene ripetuta dentro connect. In core `is_remote_root`,
+  `TransferResult::sha256`, `admit_list_limit`, `LIST_DEFAULT_MAX_ITEMS`; gli adattatori HTTP sotto
+  limite di inattività hanno una casa sola (`plenora_storage_s3::watched`, nascosta). Via dal gate
+  dei pacchetti la distribuzione `qualification` e `public-documents`
+  (`verify_distribution(member=...)`).
 - Dipendenze: url 2.5.9 (RUSTSEC-2026-0592), curve25519-dalek 5.1.0 (RUSTSEC-2026-0620),
   form_urlencoded 1.2.3, pin-project-lite 0.2.19 (0.2.17 ritirata) nel lock del workspace e
   del fuzz; riferimenti della politica comune aggiornati, via le dieci eccezioni `windows-sys`

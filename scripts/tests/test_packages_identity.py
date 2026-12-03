@@ -16,7 +16,7 @@ class SourceIdentityTests(unittest.TestCase):
     def test_policy_cannot_promote_sources_to_generated_containers(self):
         name = 'plenora-storage-3.0.5-source.tar.gz'
         rule = {'container': {'format': 'gzip', 'distribution': True}}
-        for context in ('source', 'crates/plenora-storage-core', 'cli-linux', 'qualification'):
+        for context in ('source', 'crates/plenora-storage-core', 'cli-linux'):
             with self.subTest(context=context), self.assertRaisesRegex(ValueError, 'undeclared generated'):
                 gate.scan_entries([(name, archive([('anything', b'text')]))], {name: rule}, 0, context)
 
