@@ -325,10 +325,11 @@ la sua presenza non sostituisce `cargo audit` o l'audit del nome upstream SMB.
 ## Costruzione riproducibile
 
 Il candidato Linux si costruisce nell'immagine `rust:1.98.1-bookworm` fissata
-per digest; dopo la qualifica, `costruzione_riproducibile.py` ricostruisce da
-una directory di build vuota binario, archivio della CLI, crate, archivio dei
-contratti e wheel e pretende gli stessi SHA-256 del `release-manifest.json`:
-cio' che si pubblica e' cio' che si e' saputo ricostruire. Gli archivi dipendono
+per digest; nella prova a secco (`workflow_dispatch`), dopo la qualifica,
+`costruzione_riproducibile.py` ricostruisce da una directory di build vuota
+binario, archivio della CLI, crate, archivio dei contratti e wheel e pretende
+gli stessi SHA-256 del `release-manifest.json`; sul tag si costruisce una volta
+(regola del 05/12: la prova non si ripaga a ogni release). Gli archivi dipendono
 solo dai membri (`archivio.py`: ordine dei nomi, date a zero anche nel gzip,
 proprietario 0, modi 0o755/0o644), cosi' anche i due target concordano sugli
 archivi condivisi. Il sorgente viene da `git archive` della revisione

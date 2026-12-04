@@ -79,6 +79,15 @@ jobs:
           cp .fixtures/ca.crt /usr/local/share/ca-certificates/plenora-storage-fixture.crt
           update-ca-certificates
           python3 scripts/run_logged.py .fixtures/evidence/qualify-linux.log python3 scripts/qualify_target.py "dist/$version/x86_64-unknown-linux-gnu"
+        '
+    # La ricostruzione confrontata vive nella prova a secco (workflow_dispatch):
+    # sul tag si pubblica cio' che la prova ha gia' saputo ricostruire.
+    - name: Ricostruzione del candidato confrontata byte per byte (prova a secco)
+      if: github.event_name == 'workflow_dispatch'
+      run: |
+        docker compose -f docker-compose.yml -f compose.extended.yml run --rm --no-deps storage-rust bash -c '
+          set -euo pipefail
+          version="$(python3 scripts/release_version.py)"
           python3 scripts/run_logged.py .fixtures/evidence/riproducibile-linux.log python3 scripts/costruzione_riproducibile.py "dist/$version/x86_64-unknown-linux-gnu"
         '
     - name: File distribuiti di questa build
