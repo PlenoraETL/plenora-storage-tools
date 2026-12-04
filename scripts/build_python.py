@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -11,6 +12,13 @@ from versioning import workspace_version
 from check_packages import verify_distribution
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def build_epoch():
+    """SOURCE_DATE_EPOCH: the one in the environment, else the commit date of HEAD."""
+    if os.environ.get('SOURCE_DATE_EPOCH'):
+        return os.environ['SOURCE_DATE_EPOCH']
+    return subprocess.check_output(['git', 'log', '-1', '--format=%ct'], cwd=ROOT, text=True).strip()
 
 
 def build(output, release=True, environment=None):
@@ -25,7 +33,10 @@ def build(output, release=True, environment=None):
                '--interpreter', sys.executable]
     if release:
         command.append('--release')
-    subprocess.run(command, cwd=ROOT, check=True)
+    # The wheel's zip timestamps follow SOURCE_DATE_EPOCH: fixed to the commit
+    # date, two builds of the same sources give the same bytes (the rebuild
+    # check of the release compares them). An explicit value is kept.
+    subprocess.run(command, cwd=ROOT, check=True, env=dict(os.environ, SOURCE_DATE_EPOCH=build_epoch()))
     version = workspace_version()
     wheels = sorted(output.glob(f'plenora_storage-{version.python}-*.whl'))
     if len(wheels) != 1:
