@@ -321,3 +321,12 @@ riutilizzare report di una wheel diversa.
 
 `storage-sbom.cdx.json` comprende il grafo Cargo.lock e i digest degli artefatti;
 la sua presenza non sostituisce `cargo audit` o l'audit del nome upstream SMB.
+
+## Prova a secco del rilascio
+
+`Rilascio dal tag` parte anche a mano (`workflow_dispatch`, dal ramo scelto):
+stessi job di identita', CI, controlli e costruzione, con la versione del
+workspace al posto del tag. Sul dispatch non si attesta e non si pubblica:
+gli asset composti restano nell'artefatto `prova-a-secco-<versione>` del run.
+E' il modo di provare il percorso di rilascio prima di spingere il tag; un
+rosso qui e' un difetto del processo trovato senza bruciare un tag.

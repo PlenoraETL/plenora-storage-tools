@@ -28,7 +28,8 @@ jobs:
       id: tag
       run: |
         version="$(python3 scripts/release_version.py)"
-        test "v${version}" = "${GITHUB_REF_NAME}"
+        # Prova a secco (workflow_dispatch): il tag e' v<versione> per costruzione.
+        if [ "${GITHUB_EVENT_NAME}" = push ]; then test "v${version}" = "${GITHUB_REF_NAME}"; fi
         test -z "$(git status --porcelain)"
         echo "revisione=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
         echo "versione=${version}" >> "$GITHUB_OUTPUT"
@@ -92,6 +93,7 @@ jobs:
         echo "folder=$folder" >> "$GITHUB_OUTPUT"
         echo "archive=$folder/plenora-storage-$VERSION-x86_64-unknown-linux-gnu.tar.gz" >> "$GITHUB_OUTPUT"
     - name: Attestazione della provenienza
+      if: github.event_name == 'push'
       uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
       with:
         subject-path: |
@@ -99,6 +101,7 @@ jobs:
           ${{ steps.built.outputs.folder }}/plenora_storage-*.whl
           ${{ steps.built.outputs.folder }}/plenora-storage-*-source.tar.gz
     - name: Attestazione dello SBOM
+      if: github.event_name == 'push'
       uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
       with:
         subject-path: |
@@ -165,6 +168,7 @@ jobs:
         echo "folder=$folder" >> "$GITHUB_OUTPUT"
         echo "archive=$folder/plenora-storage-$VERSION-x86_64-pc-windows-msvc.zip" >> "$GITHUB_OUTPUT"
     - name: Attestazione della provenienza
+      if: github.event_name == 'push'
       uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
       with:
         subject-path: |
@@ -172,6 +176,7 @@ jobs:
           ${{ steps.built.outputs.folder }}/plenora_storage-*.whl
           ${{ steps.built.outputs.folder }}/plenora-storage-*-source.tar.gz
     - name: Attestazione dello SBOM
+      if: github.event_name == 'push'
       uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
       with:
         subject-path: |
@@ -286,24 +291,34 @@ jobs:
         chmod +x "$RUNNER_TEMP/plenora-storage"
         python scripts/release_assets.py "dist/$VERSION" --output target/release-assets --smoke "$RUNNER_TEMP/plenora-storage"
     - name: Attestazione della qualifica degli asset pubblicati
+      if: github.event_name == 'push'
       uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
       with:
         subject-checksums: target/release-assets/SHA256SUMS
     - name: Note di rilascio dal CHANGELOG
       run: python3 scripts/release_notes.py "$VERSION" > "$RUNNER_TEMP/release-notes.md"
+    - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      if: github.event_name == 'workflow_dispatch'
+      with:
+        name: prova-a-secco-${{ needs.identita.outputs.versione }}
+        path: target/release-assets/
+        if-no-files-found: error
+        retention-days: 30
     - name: Pubblicazione della release GitHub
+      if: github.event_name == 'push'
       env:
         GH_TOKEN: ${{ github.token }}
       run: |
-        if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
-          echo "Release ${GITHUB_REF_NAME} already exists; refusing to replace attested assets."
+        if gh release view "v${VERSION}" >/dev/null 2>&1; then
+          echo "Release v${VERSION} already exists; refusing to replace attested assets."
           exit 1
         fi
-        gh release create "${GITHUB_REF_NAME}" target/release-assets/* \
+        gh release create "v${VERSION}" target/release-assets/* \
           --verify-tag \
           --title "plenora-storage-tools ${VERSION}" \
           --notes-file "${RUNNER_TEMP}/release-notes.md"
 'on':
+  workflow_dispatch: {}
   push:
     tags:
     - v*
