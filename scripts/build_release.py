@@ -9,7 +9,6 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
-import tarfile
 import tempfile
 import sys
 
@@ -18,6 +17,7 @@ from build_python import build as build_python
 from render_sbom import render as render_sbom
 from render_sbom import render_qualification
 from package_cli import build as package_cli
+from archivio import tree_members, write_tar_gz
 from package_source import build as package_source, extract
 from release_scope import qualification_scope
 
@@ -128,9 +128,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     archive_path = package_cli(output, binary, version, target)
     contracts = output / f'plenora-storage-contracts-{version}.tar.gz'
-    with tarfile.open(contracts, 'w:gz') as archive:
-        archive.add(ROOT / 'contracts', arcname='contracts',
-                    filter=lambda member: None if '__pycache__' in Path(member.name).parts else member)
+    # Bytes that depend only on the files: the two targets and a rebuild agree.
+    write_tar_gz(contracts, tree_members(ROOT / 'contracts', 'contracts'))
 
     verify_distribution(contracts)
     files = [binary, archive_path, contracts] + [output / p.name for p in packages]

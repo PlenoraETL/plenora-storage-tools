@@ -79,6 +79,7 @@ jobs:
           cp .fixtures/ca.crt /usr/local/share/ca-certificates/plenora-storage-fixture.crt
           update-ca-certificates
           python3 scripts/run_logged.py .fixtures/evidence/qualify-linux.log python3 scripts/qualify_target.py "dist/$version/x86_64-unknown-linux-gnu"
+          python3 scripts/run_logged.py .fixtures/evidence/riproducibile-linux.log python3 scripts/costruzione_riproducibile.py "dist/$version/x86_64-unknown-linux-gnu"
         '
     - name: File distribuiti di questa build
       id: built

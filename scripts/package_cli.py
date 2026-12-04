@@ -6,6 +6,7 @@ import tarfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
+from archivio import write_tar_gz, write_zip
 from check_packages import registry, verify_distribution
 
 DOCUMENTS = [n for n in registry()['cli-linux'] if n != 'plenora-storage']
@@ -38,14 +39,11 @@ def build(output, binary, version, target):
     suffix = '.zip' if 'windows' in target else '.tar.gz'
     archive = Path(output) / f'plenora-storage-{version}-{target}{suffix}'
     files = [(Path(binary), Path(binary).name)] + [(ROOT / name, name) for name in DOCUMENTS]
+    # Bytes that depend only on the members: two builds give the same archive.
     if suffix == '.zip':
-        with zipfile.ZipFile(archive, 'w', compression=zipfile.ZIP_DEFLATED) as stream:
-            for source, name in files:
-                stream.write(source, name)
+        write_zip(archive, files, executable=(Path(binary).name,))
     else:
-        with tarfile.open(archive, 'w:gz') as stream:
-            for source, name in files:
-                stream.add(source, arcname=name)
+        write_tar_gz(archive, files)
     verify_archive(archive, binary)
     verify_distribution(archive)
     return archive

@@ -322,6 +322,20 @@ riutilizzare report di una wheel diversa.
 `storage-sbom.cdx.json` comprende il grafo Cargo.lock e i digest degli artefatti;
 la sua presenza non sostituisce `cargo audit` o l'audit del nome upstream SMB.
 
+## Costruzione riproducibile
+
+Il candidato Linux si costruisce nell'immagine `rust:1.98.1-bookworm` fissata
+per digest; dopo la qualifica, `costruzione_riproducibile.py` ricostruisce da
+una directory di build vuota binario, archivio della CLI, crate, archivio dei
+contratti e wheel e pretende gli stessi SHA-256 del `release-manifest.json`:
+cio' che si pubblica e' cio' che si e' saputo ricostruire. Gli archivi dipendono
+solo dai membri (`archivio.py`: ordine dei nomi, date a zero anche nel gzip,
+proprietario 0, modi 0o755/0o644), cosi' anche i due target concordano sugli
+archivi condivisi. Il sorgente viene da `git archive` della revisione
+committata; i rapporti descrivono una corsa e non si confrontano. Il candidato
+Windows resta costruito una volta sul runner e attestato: non e' dichiarato
+riproducibile. Regola di famiglia (04/12/2026), riferimento rest.
+
 ## Prova a secco del rilascio
 
 `Rilascio dal tag` parte anche a mano (`workflow_dispatch`, dal ramo scelto):
