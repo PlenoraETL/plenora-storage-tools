@@ -1,5 +1,11 @@
-"""Enforce exact dependency pins: Cargo manifests with reviewed public-boundary
-exceptions, Python requirement files and the SDK build backend."""
+"""Dependency requirements: exact pins where they matter, lines elsewhere.
+
+Family rule (2026-12-05): the lock is the pin. A registry dependency states a
+full `x.y.z` line; the exact `=x.y.z` form is required for the family
+interfaces (`[[interfaces]]` of the shared policy in `.ci/plenora-dependencies/`),
+with the reviewed public-boundary exceptions declared as a deviation. Python
+requirement files and the SDK build backend stay exact: pip resolves anything
+unlisted at install time."""
 import json
 import strict_json
 from pathlib import Path
@@ -23,17 +29,23 @@ def dependencies(document, prefix=''):
             yield from dependencies(value, prefix + section + '.')
 
 
-def check_manifest(document, *, workspace=False, exceptions=()):
+def check_manifest(document, *, workspace=False, exceptions=(), interfaces=frozenset()):
+    """Registry dependencies only (no git); interfaces exact, the others a full
+    `x.y.z` line (the lock is the pin); a reviewed workspace exception may keep an
+    interface on a line."""
     errors = []
     for section, name, spec in dependencies(document):
         if isinstance(spec, dict) and (spec.get('workspace') or 'path' in spec):
             continue
         version = spec if isinstance(spec, str) else spec.get('version', '')
+        crate = spec.get('package', name) if isinstance(spec, dict) else name
         if EXACT.fullmatch(version):
+            continue
+        if crate not in interfaces and COMPATIBLE.fullmatch(version):
             continue
         if workspace and section == 'workspace.dependencies' and name in exceptions and COMPATIBLE.fullmatch(version):
             continue
-        errors.append(f'{section}.{name}: exact version pin required')
+        errors.append(f'{section}.{name}: ' + ('exact version pin required' if crate in interfaces else 'full x.y.z line required'))
     return errors
 
 
@@ -92,11 +104,14 @@ def main():
     failures = check_deviation(deviation) if exceptions else []
     if exceptions and not failures:
         failures.extend(check_range_motivations(manifest_text, exceptions, deviation['id']))
+    family = tomllib.loads((ROOT / '.ci/plenora-dependencies/plenora-dependencies.toml').read_text(encoding='utf-8'))
+    interfaces = {item['crate'] for item in family.get('interfaces', [])}
     manifests = [ROOT / 'Cargo.toml', *sorted((ROOT / 'crates').glob('*/Cargo.toml')),
                  ROOT / 'fuzz/Cargo.toml']
     for path in manifests:
         failures.extend(f'{path.relative_to(ROOT)}: {error}' for error in check_manifest(
-            tomllib.loads(path.read_text()), workspace=path == ROOT / 'Cargo.toml', exceptions=exceptions))
+            tomllib.loads(path.read_text()), workspace=path == ROOT / 'Cargo.toml', exceptions=exceptions,
+            interfaces=interfaces))
     for path in sorted((ROOT / 'scripts').glob('requirements-*.txt')):
         lines = [line.strip() for line in path.read_text().splitlines()]
         failures.extend(check_python_pins(path.relative_to(ROOT).as_posix(), [line for line in lines if line]))
@@ -105,7 +120,7 @@ def main():
                                       pyproject['build-system']['requires']))
     if failures:
         raise SystemExit('\n'.join(failures))
-    print('PASS dependency pins, Python requirements and reviewed public API exceptions')
+    print('PASS dependency requirements: interfaces exact, lines elsewhere, Python exact')
 
 
 if __name__ == '__main__':

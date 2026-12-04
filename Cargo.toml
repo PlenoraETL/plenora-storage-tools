@@ -30,12 +30,12 @@ authors = ["PlenoraETL contributors"]
 repository = "https://github.com/PlenoraETL/plenora-storage-tools"
 
 [workspace.dependencies]
-hex = "=0.4.3"
-async-trait = "=0.1.92"
+hex = "0.4.3"
+async-trait = "0.1.92"
 bytes = "=1.12.1"
-clap = { version = "=4.6.7", features = ["derive"] }
+clap = { version = "4.6.7", features = ["derive"] }
 futures-util = "=0.3.34"
-jsonschema = { version = "=0.56.0", default-features = false }
+jsonschema = { version = "0.56.0", default-features = false }
 # Body adapters that re-arm the inactivity clock of a request frame by frame
 # (`watched` in the HTTP providers and in S3), and the response type they are
 # rebuilt into. Both are already locked through reqwest and object_store, so no
@@ -45,26 +45,26 @@ http-body = "=1.1.0"
 # Operating-system random source for the new message identity of every runtime
 # result (Runtime Binding 1.0 RT-020). Same version already locked through
 # plenora-smb2, so no new crate enters the build.
-getrandom = "=0.4.3"
+getrandom = "0.4.3"
 object_store = { version = "=0.14.2", default-features = false, features = ["aws"] }
 # Pin HTTP endpoints to the addresses validated by the network policy.
 reqwest = { version = "=0.13.5", default-features = false, features = ["stream"] }
 # Minimum applies to consumers of the S3 crate as well as this lockfile.
 # Earlier 0.23.x releases are affected by RUSTSEC-2026-0285.
 rustls = { version = "=0.23.46", default-features = false }
-quick-xml = { version = "=0.42.0", features = ["serialize"] }
+quick-xml = { version = "0.42.0", features = ["serialize"] }
 # Includes the SSH agent confirmation fix for RUSTSEC-2026-0495.
 russh = { version = "=0.65.0", default-features = false, features = ["aws-lc-rs"] }
 russh-sftp = "=3.0.0"
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = "=1.0.154"
-sha2 = "=0.11.0"
+sha2 = "0.11.0"
 suppaftp = { version = "=12.0.1", default-features = false, features = ["tokio-rustls-aws-lc-rs", "no-log"] }
-tokio-rustls = { version = "=0.26.5", default-features = false, features = ["aws_lc_rs", "tls12"] }
-rustls-native-certs = "=0.8.4"
-cap-std = "=4.0.3"
+tokio-rustls = { version = "0.26.5", default-features = false, features = ["aws_lc_rs", "tls12"] }
+rustls-native-certs = "0.8.4"
+cap-std = "4.0.3"
 smb2 = { package = "plenora-smb2", path = "crates/plenora-smb2", version = "4.1.0" }
-thiserror = "=2.0.21"
+thiserror = "2.0.21"
 time = { version = "=0.3.55", features = ["formatting", "parsing"] }
 tokio = { version = "=1.53.3", features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 tokio-util = { version = "=0.7.19", features = ["rt", "io"] }
