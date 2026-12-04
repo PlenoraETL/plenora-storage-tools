@@ -241,7 +241,6 @@ jobs:
         name: sdk-compatibility-${{ matrix.os }}-${{ matrix.python }}
         path: target/sdk-compatibility/
 'on':
-'on':
   schedule:
   - cron: 17 5 * * 1
   workflow_dispatch:
